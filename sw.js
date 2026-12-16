@@ -5,7 +5,7 @@
 //  utan nät används den sparade kopian.
 //  Lägger du till en ny bild eller fil: skriv in den i FILER nedan.
 // =============================================================
-const VERSION = '2026-12-16 22:15';   // skrivs av publicera.ps1, så att telefonen märker att det finns en ny version
+const VERSION = '2026-12-16 22:26';   // skrivs av publicera.ps1, så att telefonen märker att det finns en ny version
 const CACHE = 'lastdrop';
 const FILER = [
   './', 'index.html', 'manifest.json', 'version.js', 'config.js', 'karta.js', 'flykt.js', 'spel.js',

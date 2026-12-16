@@ -967,8 +967,10 @@
       const kvar = Math.max(0, Math.ceil((spar.energiTid + C.energi.minuterPer * 60000 - Date.now()) / 1000));
       klocka = Math.floor(kvar / 60) + ':' + String(kvar % 60).padStart(2, '0');
     }
-    const t = C.energi.pa ? 'Energy: ' + energiNu() + '/' + C.energiMax + (laddar ? ' (+1 in ' + klocka + ')' : '') : '';
+    // Dette: klockan står som en liten text under "Energy", inte på samma rad
+    const t = C.energi.pa ? 'Energy: ' + energiNu() + '/' + C.energiMax : '';
     document.querySelectorAll('.energiText').forEach(e => { e.textContent = t; });
+    document.querySelectorAll('.energiKlocka').forEach(e => { e.textContent = laddar ? '+1 in ' + klocka : ''; });
     const n = $('energiNasta');
     if (n) n.textContent = laddar ? '+1 energy every ' + C.energi.minuterPer + ' min · next in ' + klocka : '';
   }

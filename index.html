@@ -83,7 +83,13 @@
      Liggande skärm: kartan till vänster, knapparna till höger. Stående: kartan överst, knapparna under. */
   #meny { justify-content: flex-start; padding: 10px; overflow: hidden; }
   #menyRad { display: flex; flex-direction: row; align-items: stretch; justify-content: center; gap: 16px; flex: 1 1 auto; min-height: 0; width: 100%; }
-  #menySida { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 0 1 auto; min-height: 0; overflow-y: auto; width: min(100%, 360px); }
+  /* "safe center": blir kolumnen för hög hamnar toppen ändå på skärmen (förut klipptes rubriken av, Dette) */
+  #menySida { display: flex; flex-direction: column; align-items: center; justify-content: safe center; flex: 0 1 auto; min-height: 0; overflow-y: auto; width: min(100%, 360px); }
+  #menyInfo { display: flex; justify-content: center; align-items: flex-start; gap: 18px; }
+  .energiKlocka { font-size: 11px; color: #80e0ff; opacity: 0.75; margin: 0 !important; }
+  .energiKlocka:empty { display: none; }
+  #meny .startRad { font-size: 13px; }
+  #meny .startRad .mynt { font-size: inherit; }
   #startScroll { flex: 0 0 auto; max-height: 100%; overflow-y: auto; overflow-x: hidden; border: 2px solid #5a5070; align-self: center; }
   #meny h1 { font-size: 34px; margin: 0 0 2px; }
   #meny p { margin: 2px 0; }
@@ -102,10 +108,23 @@
     #meny button.stor { padding: 7px 30px; font-size: 18px; }
     #menyKnappar button { padding: 5px 4px; font-size: 13px; }
   }
+  /* Låga mobiler i liggande läge: ännu tätare, och de fyra knapparna på en rad */
+  @media (max-height: 400px) {
+    #meny { padding: 6px; }
+    #meny h1 { font-size: 20px; letter-spacing: 3px; text-shadow: 3px 3px 0 #d04040; }
+    #meny p { margin: 1px 0; }
+    #meny .mynt { font-size: 13px; }
+    #meny .startRad { font-size: 11px; }
+    #meny button.stor { margin: 4px 0 3px; padding: 5px 30px; font-size: 16px; border-width: 2px; }
+    #menyKnappar { grid-template-columns: repeat(4, auto); gap: 4px; }
+    #menyKnappar button { padding: 4px 5px; font-size: 11px; border-width: 2px; }
+    #meny .uppdragLista { margin-top: 5px; padding: 3px 8px; font-size: 10px; }
+  }
   /* Skärmen efter rundan: allt på en skärm (Dette). Liggande: resultatet till vänster, uppdragen till höger. */
   #slut { padding: 10px; overflow: hidden; }
   #slutRad { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 20px; width: 100%; max-height: 100%; }
-  #slutVanster { display: flex; flex-direction: column; align-items: center; min-width: 0; max-height: 100%; overflow-y: auto; }
+  #slutVanster { display: flex; flex-direction: column; align-items: center; justify-content: safe center; min-width: 0; max-height: 100%; overflow-y: auto; }
+  #slut { justify-content: safe center; }
   #slut h2 { font-size: 28px; margin: 0 0 6px; }
   #slut p { margin: 3px 0; }
   #slut table { font-size: 13px; margin-bottom: 4px; }
@@ -124,6 +143,19 @@
     #slut h2 { font-size: 22px; margin-bottom: 2px; }
     #slut table { font-size: 12px; }
     #slut button.stor { padding: 6px 22px; font-size: 17px; }
+  }
+  @media (max-height: 360px) {
+    #slut { padding: 6px; }
+    #slut h2 { font-size: 18px; text-shadow: 2px 2px 0 #d04040; }
+    #slut table { font-size: 11px; margin-bottom: 2px; }
+    #slut td { padding: 0 8px; }
+    #slut tr.summa td { font-size: 12px; }
+    #slut p { margin: 1px 0; font-size: 12px; }
+    #slut .energiKlocka { font-size: 10px; }
+    #slut #slutText button { margin: 2px 0; padding: 3px 8px; font-size: 11px; border-width: 2px; }
+    #slut button.stor { margin: 3px 0 1px; padding: 4px 20px; font-size: 15px; border-width: 2px; }
+    #slutKnappar button { padding: 3px 7px; font-size: 11px; border-width: 2px; }
+    #slut .uppdragLista { font-size: 10px; padding: 3px 8px; }
   }
   /* tangentbordshjälpen behövs inte i mobilen */
   @media (pointer: coarse), (max-height: 700px) { #meny .hjalp { display: none; } }
@@ -266,9 +298,11 @@
       <div id="startScroll"><div id="startRam"><canvas id="startBild"></canvas></div></div>
       <div id="menySida">
         <h1>LAST DROP</h1>
-        <p class="mynt">Coins: <span id="menyPengar">0</span> <span class="energiText"></span></p>
-        <p id="startNamn" class="mynt"></p>
-        <p class="startTips">Tap the map to change</p>
+        <div id="menyInfo">
+          <p class="mynt">Coins: <span id="menyPengar">0</span></p>
+          <div><p class="mynt energiText"></p><p class="energiKlocka"></p></div>
+        </div>
+        <p class="startRad"><span id="startNamn" class="mynt"></span> <span class="startTips">· tap the map to change</span></p>
         <button id="startKnapp" class="stor">LAUNCH</button>
         <div id="menyKnappar">
           <button id="tradKnapp">UPGRADES</button>
@@ -293,6 +327,7 @@
         <div id="slutText"></div>
         <button id="igenKnapp" class="stor">ONE MORE RUN</button>
         <p class="mynt energiText"></p>
+        <p class="energiKlocka"></p>
         <div id="slutKnappar">
           <button id="tradKnapp2">UPGRADES</button>
           <button id="dtradKnapp2" class="diamantKnapp">◆ DIAMONDS</button>
@@ -364,6 +399,16 @@
     // Offline-läge (PWA): sparar spelets filer i telefonen. Fungerar bara via https eller localhost.
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+    // Lås i liggande läge även i menyerna (Dette). Manifestet gäller bara vid ny installation, så spelet ber
+    // också telefonen låsa skärmen. Det går bara i appen eller i helskärm, så vi provar vid start och vid varje tryck tills det lyckas.
+    let lastLiggande = false;
+    function lasLiggande() {
+      if (lastLiggande || !screen.orientation || !screen.orientation.lock) return;
+      screen.orientation.lock('landscape').then(() => { lastLiggande = true; }).catch(() => {});
+    }
+    lasLiggande();
+    addEventListener('pointerdown', lasLiggande);
+    document.addEventListener('fullscreenchange', lasLiggande);
     // Versionen (skrivs av publicera.ps1) syns längst ner i SETTINGS, så man ser om uppdateringen kommit fram
     document.getElementById('versionText').textContent = 'Version ' + (window.VERSION || 'local');
 
