@@ -246,21 +246,24 @@
     const yta = $('tradYta');
     yta.innerHTML = '';
     $('tradMynt').textContent = spar.pengar;
+    // Trädet växer nerifrån och upp (Dette): grenarnas namn längst ner, första rutan i varje gren
+    // ovanför namnet, och den nya raketen högst upp. Rad 1 = raketen, sedan rad (rader-1) ... 0, sist namnen.
+    const knappar = {};
+    const rader = Math.max(...C.uppgraderingar.map(u => u.rad)) + 1;
+    const gridRad = rad => rader - rad + 1;
     GRENAR.forEach((g, i) => {
       const d = document.createElement('div');
       d.className = 'grenRubrik'; d.textContent = g;
-      d.style.gridColumn = i + 1; d.style.gridRow = 1;
+      d.style.gridColumn = i + 1; d.style.gridRow = rader + 2;
       yta.appendChild(d);
     });
-    const knappar = {};
-    const rader = Math.max(...C.uppgraderingar.map(u => u.rad)) + 1;
     for (const u of C.uppgraderingar) {
       const n = nivaAv(u.id), max = u.nivaer.length;
       const foralder = u.kraver && C.uppgraderingar.find(x => x.id === u.kraver);
       const last = foralder && nivaAv(u.kraver) < 1;
       const b = document.createElement('button');
       b.className = 'nod';
-      b.style.gridColumn = u.kol + 1; b.style.gridRow = u.rad + 2;
+      b.style.gridColumn = u.kol + 1; b.style.gridRow = gridRad(u.rad);
       const pips = '■'.repeat(n) + '□'.repeat(max - n);
       let pris;
       if (n >= max) { pris = 'MAX'; b.classList.add('max'); }
@@ -275,12 +278,12 @@
       yta.appendChild(b);
       knappar[u.id] = b;
     }
-    // Ny raket längst ner
+    // Ny raket högst upp (toppen av trädet)
     const r = C.nyRaket;
     const klar = r.kraver.every(id => nivaAv(id) >= 1);
     const rb = document.createElement('button');
     rb.className = 'nod raket' + (klar ? '' : ' last');
-    rb.style.gridRow = rader + 2;
+    rb.style.gridRow = 1;
     const namnen = r.kraver.map(id => C.uppgraderingar.find(x => x.id === id).namn).join(', ');
     // Köpt raket = knappen skjuter upp en på flyktbanan
     let rpris;
@@ -299,20 +302,52 @@
     yta.appendChild(rb);
     knappar._raket = rb;
 
-    // Streck mellan rutorna
+    // Streck mellan rutorna (Dette: inga streck rakt över andra rutor).
+    // Rutor direkt ovanför varandra får ett rakt streck. Hoppar strecket över en ruta går det istället
+    // i mellanrummet bredvid kolumnen, och streck till raketen samlas längs en "buss" precis under raketen.
     requestAnimationFrame(() => {
       const ram = yta.getBoundingClientRect();
+      const R = el => { const q = el.getBoundingClientRect(); return { l: q.left - ram.left, r: q.right - ram.left, t: q.top - ram.top, b: q.bottom - ram.top, cx: (q.left + q.right) / 2 - ram.left, cy: (q.top + q.bottom) / 2 - ram.top }; };
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      const linje = (a, b, farg) => {
-        const ra = a.getBoundingClientRect(), rb_ = b.getBoundingClientRect();
-        const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        l.setAttribute('x1', ra.left + ra.width / 2 - ram.left); l.setAttribute('y1', ra.bottom - ram.top);
-        l.setAttribute('x2', rb_.left + rb_.width / 2 - ram.left); l.setAttribute('y2', rb_.top - ram.top);
-        l.setAttribute('stroke', farg); l.setAttribute('stroke-width', 3);
+      const vag = (pts, farg) => {
+        const l = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        l.setAttribute('points', pts.map(p => p.join(',')).join(' '));
+        l.setAttribute('fill', 'none'); l.setAttribute('stroke', farg); l.setAttribute('stroke-width', 3);
+        l.setAttribute('stroke-linejoin', 'round');
         svg.appendChild(l);
       };
-      for (const u of C.uppgraderingar) if (u.kraver) linje(knappar[u.kraver], knappar[u.id], nivaAv(u.kraver) ? '#58d070' : '#4a4460');
-      for (const id of r.kraver) linje(knappar[id], rb, nivaAv(id) ? '#d04040' : '#4a4460');
+      // kolumnernas kanter, och x för mellanrummet g (g = 0 vänster om första kolumnen, g = k+1 höger om kolumn k)
+      const kolL = [], kolR = [];
+      for (const u of C.uppgraderingar) { const q = R(knappar[u.id]); kolL[u.kol] = Math.min(kolL[u.kol] ?? 1e9, q.l); kolR[u.kol] = Math.max(kolR[u.kol] ?? -1e9, q.r); }
+      const nk = GRENAR.length;
+      const gapX = g => g <= 0 ? kolL[0] - 6 : g >= nk ? kolR[nk - 1] + 6 : (kolR[g - 1] + kolL[g]) / 2;
+      // två streck får inte gå i samma mellanrum på samma höjd: då tar det andra mellanrummet på andra sidan
+      const upptagna = [];
+      const valjGap = (kol, y1, y2) => {
+        const lo = Math.min(y1, y2), hi = Math.max(y1, y2);
+        for (const g of [kol + 1, kol]) if (!upptagna.some(x => x.g === g && x.lo < hi && lo < x.hi)) { upptagna.push({ g, lo, hi }); return g; }
+        return kol + 1;
+      };
+      const sida = (q, g, kol) => g > kol ? q.r : q.l;
+      for (const u of C.uppgraderingar) if (u.kraver) {
+        const fu = C.uppgraderingar.find(x => x.id === u.kraver);
+        const a = R(knappar[fu.id]), b = R(knappar[u.id]), farg = nivaAv(fu.id) ? '#58d070' : '#4a4460';
+        if (fu.kol === u.kol && Math.abs(fu.rad - u.rad) === 1) vag([[a.cx, a.t], [b.cx, b.b]], farg);
+        else {
+          const g = valjGap(u.kol, a.cy, b.cy), x = gapX(g);
+          vag([[sida(a, g, fu.kol), a.cy], [x, a.cy], [x, b.cy], [sida(b, g, u.kol), b.cy]], farg);
+        }
+      }
+      const rr = R(rb);
+      const toppRad = Math.min(...C.uppgraderingar.map(u => R(knappar[u.id]).t));
+      const buss = (rr.b + toppRad) / 2;
+      for (const id of r.kraver) {
+        const u = C.uppgraderingar.find(x => x.id === id), a = R(knappar[id]), farg = nivaAv(id) ? '#d04040' : '#4a4460';
+        if (u.rad === rader - 1 && a.cx > rr.l && a.cx < rr.r) { vag([[a.cx, a.t], [a.cx, rr.b]], farg); continue; }
+        const g = valjGap(u.kol, a.cy, buss), x = gapX(g);
+        const tx = Math.max(rr.l + 12, Math.min(rr.r - 12, x));
+        vag([[sida(a, g, u.kol), a.cy], [x, a.cy], [x, buss], [tx, buss], [tx, rr.b]], farg);
+      }
       yta.prepend(svg);
     });
 
@@ -811,7 +846,19 @@
       .catch(() => {});
   }
   const arMobil = matchMedia('(pointer: coarse)').matches;
-  $('helskarmKnapp').addEventListener('click', () => helskarm());
+  // (helskärmsknappen är borttagen, Dette december 2026: appen startar redan i helskärm, och i mobilens
+  //  webbläsare går spelet över i helskärm av sig självt när rundan startar)
+
+  // ---- EXIT: stänger appen ----
+  // En installerad app (eller en flik man öppnat själv) får stänga sig. Går det inte visas ett tips istället.
+  const arApp = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  $('exitKnapp').classList.toggle('dold', !(arApp || arMobil));
+  $('exitKnapp').addEventListener('click', () => {
+    spara(); sparaSett();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    window.close();
+    setTimeout(() => toast('Close the game from your phone\'s app switcher'), 300);
+  });
 
   // ---- Världskartan ----
   // Varje ruta man har sett (inom lampans sken) sparas. Kartan visar bara de rutorna, resten är svart.
@@ -2975,8 +3022,31 @@
     $('instMusik').value = Math.round(inst.musik * 100);
     $('instEffekter').value = Math.round(inst.effekter * 100);
     $('instDev').checked = !!inst.dev;
+    $('devDel').classList.toggle('dold', !inst.devSyns);
     instText();
     $('installningar').classList.remove('dold');
+  }
+  // Hemligt (Dette): developer mode syns först när man tryckt 3 gånger snabbt i övre högra hörnet av SETTINGS.
+  // Tre tryck till döljer den igen.
+  if (inst.devSyns === undefined) inst.devSyns = !!inst.dev;   // den som redan hade developer mode på ser den direkt
+  let hornTryck = [];
+  $('devHorn').addEventListener('click', () => {
+    const nu = Date.now();
+    hornTryck = hornTryck.filter(t => nu - t < 1500).concat(nu);
+    if (hornTryck.length < 3) return;
+    hornTryck = [];
+    inst.devSyns = !inst.devSyns;
+    if (!inst.devSyns) { inst.dev = false; $('instDev').checked = false; instText(); visaTestKnappar(); }   // dold = avstängd
+    sparaInst();
+    $('devDel').classList.toggle('dold', !inst.devSyns);
+    ljud.pip();
+    toast(inst.devSyns ? 'Developer options unlocked' : 'Developer options hidden');
+  });
+  // Fuskknapparna syns bara när developer mode är på (och testKnappar i config.js inte är avstängt)
+  function visaTestKnappar() {
+    const syns = !!(C.testKnappar && inst.dev);
+    $('testKnappar').classList.toggle('dold', !syns);
+    $('testKnappar2').classList.toggle('dold', !syns);
   }
   function instText() {
     $('instMusikV').textContent = Math.round(inst.musik * 100) + '%';
@@ -2985,7 +3055,7 @@
   }
   $('instMusik').addEventListener('input', e => { inst.musik = e.target.value / 100; ljud.start(); ljud.volym(); instText(); sparaInst(); });
   $('instEffekter').addEventListener('input', e => { inst.effekter = e.target.value / 100; ljud.start(); ljud.volym(); ljud.pip(); instText(); sparaInst(); });
-  $('instDev').addEventListener('change', e => { inst.dev = e.target.checked; instText(); sparaInst(); });
+  $('instDev').addEventListener('change', e => { inst.dev = e.target.checked; instText(); sparaInst(); visaTestKnappar(); });
   $('instKnapp').addEventListener('click', visaInst);
   $('kartInst').addEventListener('click', visaInst);
   $('instTillbaka').addEventListener('click', () => { $('installningar').classList.add('dold'); visaKartDev(); });
@@ -3076,9 +3146,8 @@
     tillampaUppgraderingar(); valdStart = -1; delete spar.start; visaTrad();
   });
 
-  // TESTKNAPPAR (stängs av med testKnappar: false i config.js)
-  $('testKnappar').classList.toggle('dold', !C.testKnappar);
-  $('testKnappar2').classList.toggle('dold', !C.testKnappar);
+  // TESTKNAPPAR: syns bara i developer mode (stängs av helt med testKnappar: false i config.js)
+  visaTestKnappar();
   $('fuskKnapp').addEventListener('click', () => { spar.pengar += 1000; spara(); visaTrad(); });
   $('fuskEnergi').addEventListener('click', () => { spar.energi = C.energiMax; spara(); visaEnergi(); toast('Energy refilled'); });
   $('fuskDiamant').addEventListener('click', () => { spar.diamanter += 10; spara(); visaDtrad(); });

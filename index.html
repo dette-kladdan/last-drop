@@ -79,10 +79,31 @@
   .overlay button:hover { background: #3a3248; }
   .overlay button.vald { background: #2860c0; border-color: #b8f4ff; }
   .overlay button.stor { font-size: 22px; padding: 12px 28px; margin-top: 16px; background: #d04040; border-color: #f8d848; }
-  #meny { justify-content: flex-start; }
-  #menyRad { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; margin: auto 0; }
-  #menySida { display: flex; flex-direction: column; align-items: center; }
-  #startScroll { max-height: 72vh; overflow-y: auto; border: 2px solid #5a5070; }
+  /* Startmenyn: allt ska få plats på en skärm utan att scrolla (Dette).
+     Liggande skärm: kartan till vänster, knapparna till höger. Stående: kartan överst, knapparna under. */
+  #meny { justify-content: flex-start; padding: 10px; overflow: hidden; }
+  #menyRad { display: flex; flex-direction: row; align-items: stretch; justify-content: center; gap: 16px; flex: 1 1 auto; min-height: 0; width: 100%; }
+  #menySida { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 0 1 auto; min-height: 0; overflow-y: auto; width: min(100%, 360px); }
+  #startScroll { flex: 0 0 auto; max-height: 100%; overflow-y: auto; overflow-x: hidden; border: 2px solid #5a5070; align-self: center; }
+  #meny h1 { font-size: 34px; margin: 0 0 2px; }
+  #meny p { margin: 2px 0; }
+  #meny .startTips { font-size: 11px; color: #a098c0; }
+  #meny button.stor { margin: 6px 0 4px; padding: 10px 40px; }
+  #menyKnappar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  #menyKnappar button { margin: 0; padding: 8px 4px; font-size: 14px; }
+  #meny .uppdragLista { margin-top: 8px; width: 100%; font-size: 11px; }
+  @media (orientation: portrait) {
+    #menyRad { flex-direction: column; align-items: center; gap: 8px; }
+    #startScroll { flex: 1 1 auto; min-height: 120px; }
+    #menySida { flex: 0 0 auto; overflow: visible; }
+  }
+  @media (max-height: 520px) {
+    #meny h1 { font-size: 24px; }
+    #meny button.stor { padding: 7px 30px; font-size: 18px; }
+    #menyKnappar button { padding: 5px 4px; font-size: 13px; }
+  }
+  /* tangentbordshjälpen behövs inte i mobilen */
+  @media (pointer: coarse), (max-height: 700px) { #meny .hjalp { display: none; } }
   #startRam { position: relative; }
   #startBild { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
   /* startpunkterna på kartan */
@@ -96,16 +117,10 @@
   tr.linje td { border-top: 2px solid #555a6e; }
   tr.summa td { color: #f8d848; font-size: 18px; }
 
-  #helskarmKnapp {
-    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
-    width: 40px; height: 40px; font-size: 20px; line-height: 1;
-    color: #e8e8f0; background: rgba(26,20,35,0.5); border: 2px solid rgba(232,232,240,0.5);
-    cursor: pointer; z-index: 5;
-  }
   #toast {
     position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
     background: #1f6a34; border: 2px solid #58d070; padding: 8px 14px; font-size: 14px;
-    opacity: 0; transition: opacity 0.3s; pointer-events: none; text-shadow: 1px 1px 0 #000;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none; text-shadow: 1px 1px 0 #000; z-index: 30;
   }
   #toast.visa { opacity: 1; }
 
@@ -132,7 +147,7 @@
   #testKnappar.dold { display: none; }
   /* tillbaka-knapp uppe till vänster i skillträdet (följer med när man scrollar) */
   #trad #tradTillbakaUppe { position: fixed; top: 10px; left: 10px; z-index: 5; margin: 0; font-size: 15px; padding: 8px 14px; background: #d04040; border-color: #f8d848; }
-  #tradYta { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: min(100%, 740px); gap: 14px 6px; margin: 6px auto 10px; }
+  #tradYta { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: min(100%, 740px); gap: 16px 12px; margin: 6px auto 10px; }
   #tradYta svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
   .grenRubrik { font-size: 12px; color: #a098c0; text-align: center; letter-spacing: 1px; }
   .overlay button.nod {
@@ -169,6 +184,9 @@
   #installningar { background: rgba(8,6,14,0.94); z-index: 10; }
   .instRad { display: grid; grid-template-columns: 140px 1fr 48px; align-items: center; gap: 10px; width: min(100%, 380px); margin: 10px 0; font-size: 15px; text-align: left; white-space: nowrap; }
   .instRad input[type=range] { width: 100%; accent-color: #f8d848; }
+  #devHorn { position: fixed; top: 0; right: 0; width: 80px; height: 80px; z-index: 11; }
+  #devDel { display: flex; flex-direction: column; align-items: center; }
+  #devDel.dold { display: none; }
   .instRad input[type=checkbox] { width: 26px; height: 26px; accent-color: #58d070; }
   .instRad .varde { width: 44px; text-align: right; color: #f8d848; }
   #devInfo { position: fixed; left: 14px; top: 58px; font-size: 12px; color: #58f070; text-shadow: 1px 1px 0 #000; pointer-events: none; line-height: 1.5; }
@@ -201,7 +219,6 @@
     <button class="styrknapp dold" id="knappSlapp">DROP</button>
   </div>
 
-  <button id="helskarmKnapp" title="Fullscreen">⛶</button>
   <button id="kartKnapp" class="dold" title="Pause / map">MAP</button>
 
   <div id="karta" class="overlay dold">
@@ -227,12 +244,15 @@
       <div id="menySida">
         <h1>LAST DROP</h1>
         <p class="mynt">Coins: <span id="menyPengar">0</span> <span class="energiText"></span></p>
-        <p>Tap the map to choose where to start:</p>
         <p id="startNamn" class="mynt"></p>
+        <p class="startTips">Tap the map to change</p>
         <button id="startKnapp" class="stor">LAUNCH</button>
-        <button id="tradKnapp">UPGRADES</button>
-        <button id="dtradKnapp" class="diamantKnapp">◆ DIAMONDS</button>
-        <button id="instKnapp">SETTINGS</button>
+        <div id="menyKnappar">
+          <button id="tradKnapp">UPGRADES</button>
+          <button id="dtradKnapp" class="diamantKnapp">◆ DIAMONDS</button>
+          <button id="instKnapp">SETTINGS</button>
+          <button id="exitKnapp">EXIT</button>
+        </div>
         <div class="uppdragLista"></div>
       </div>
     </div>
@@ -295,8 +315,12 @@
     <h2>SETTINGS</h2>
     <label class="instRad">Music <input type="range" id="instMusik" min="0" max="100" step="5"> <span class="varde" id="instMusikV"></span></label>
     <label class="instRad">Sound effects <input type="range" id="instEffekter" min="0" max="100" step="5"> <span class="varde" id="instEffekterV"></span></label>
-    <label class="instRad">Developer mode <input type="checkbox" id="instDev"></label>
-    <p class="hjalp" style="margin-top:4px !important">Developer mode shows your position on screen and on the map.<br>Tap the map to see the position of any spot.</p>
+    <!-- Hemlig: tryck 3 gånger snabbt i övre högra hörnet för att visa/dölja developer mode -->
+    <div id="devHorn"></div>
+    <div id="devDel" class="dold">
+      <label class="instRad">Developer mode <input type="checkbox" id="instDev"></label>
+      <p class="hjalp" style="margin-top:4px !important">Developer mode shows your position, FPS and the test buttons.<br>Tap the map to see the position of any spot.</p>
+    </div>
     <button id="instTillbaka" class="stor">BACK</button>
   </div>
 
