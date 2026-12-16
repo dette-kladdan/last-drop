@@ -88,8 +88,6 @@
   #menyInfo { display: flex; justify-content: center; align-items: flex-start; gap: 18px; }
   .energiKlocka { font-size: 11px; color: #80e0ff; opacity: 0.75; margin: 0 !important; }
   .energiKlocka:empty { display: none; }
-  #meny .startRad { font-size: 13px; }
-  #meny .startRad .mynt { font-size: inherit; }
   #startScroll { flex: 0 0 auto; max-height: 100%; overflow-y: auto; overflow-x: hidden; border: 2px solid #5a5070; align-self: center; }
   #meny h1 { font-size: 34px; margin: 0 0 2px; }
   #meny p { margin: 2px 0; }
@@ -103,23 +101,8 @@
     #startScroll { flex: 1 1 auto; min-height: 120px; }
     #menySida { flex: 0 0 auto; overflow: visible; }
   }
-  @media (max-height: 520px) {
-    #meny h1 { font-size: 24px; }
-    #meny button.stor { padding: 7px 30px; font-size: 18px; }
-    #menyKnappar button { padding: 5px 4px; font-size: 13px; }
-  }
-  /* Låga mobiler i liggande läge: ännu tätare, och de fyra knapparna på en rad */
-  @media (max-height: 400px) {
-    #meny { padding: 6px; }
-    #meny h1 { font-size: 20px; letter-spacing: 3px; text-shadow: 3px 3px 0 #d04040; }
-    #meny p { margin: 1px 0; }
-    #meny .mynt { font-size: 13px; }
-    #meny .startRad { font-size: 11px; }
-    #meny button.stor { margin: 4px 0 3px; padding: 5px 30px; font-size: 16px; border-width: 2px; }
-    #menyKnappar { grid-template-columns: repeat(4, auto); gap: 4px; }
-    #menyKnappar button { padding: 4px 5px; font-size: 11px; border-width: 2px; }
-    #meny .uppdragLista { margin-top: 5px; padding: 3px 8px; font-size: 10px; }
-  }
+  /* Låga skärmar: ingen egen tät layout längre (Dette tyckte den blev ful och för liten).
+     Istället skalas hela högerkolumnen ner precis så mycket som behövs (anpassaHojd längst ner). */
   /* Skärmen efter rundan: allt på en skärm (Dette). Liggande: resultatet till vänster, uppdragen till höger. */
   #slut { padding: 10px; overflow: hidden; }
   #slutRad { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 20px; width: 100%; max-height: 100%; }
@@ -143,19 +126,6 @@
     #slut h2 { font-size: 22px; margin-bottom: 2px; }
     #slut table { font-size: 12px; }
     #slut button.stor { padding: 6px 22px; font-size: 17px; }
-  }
-  @media (max-height: 360px) {
-    #slut { padding: 6px; }
-    #slut h2 { font-size: 18px; text-shadow: 2px 2px 0 #d04040; }
-    #slut table { font-size: 11px; margin-bottom: 2px; }
-    #slut td { padding: 0 8px; }
-    #slut tr.summa td { font-size: 12px; }
-    #slut p { margin: 1px 0; font-size: 12px; }
-    #slut .energiKlocka { font-size: 10px; }
-    #slut #slutText button { margin: 2px 0; padding: 3px 8px; font-size: 11px; border-width: 2px; }
-    #slut button.stor { margin: 3px 0 1px; padding: 4px 20px; font-size: 15px; border-width: 2px; }
-    #slutKnappar button { padding: 3px 7px; font-size: 11px; border-width: 2px; }
-    #slut .uppdragLista { font-size: 10px; padding: 3px 8px; }
   }
   /* tangentbordshjälpen behövs inte i mobilen */
   @media (pointer: coarse), (max-height: 700px) { #meny .hjalp { display: none; } }
@@ -302,7 +272,8 @@
           <p class="mynt">Coins: <span id="menyPengar">0</span></p>
           <div><p class="mynt energiText"></p><p class="energiKlocka"></p></div>
         </div>
-        <p class="startRad"><span id="startNamn" class="mynt"></span> <span class="startTips">· tap the map to change</span></p>
+        <p id="startNamn" class="mynt"></p>
+        <p class="startTips">Tap the map to change</p>
         <button id="startKnapp" class="stor">LAUNCH</button>
         <div id="menyKnappar">
           <button id="tradKnapp">UPGRADES</button>
@@ -409,6 +380,27 @@
     lasLiggande();
     addEventListener('pointerdown', lasLiggande);
     document.addEventListener('fullscreenchange', lasLiggande);
+    // Auto-size (Dette): startmenyns högerkolumn och skärmen efter rundan skalas ner precis så mycket
+    // som behövs för att få plats på höjden, men aldrig större än vanligt. Kollas två gånger i sekunden
+    // så att det följer med när uppdragslistan eller resultatet ändras.
+    function anpassaHojd(ruta, del, ram) {
+      if (ruta.classList.contains('dold')) return;
+      if (matchMedia('(orientation: portrait)').matches) { del.style.zoom = ''; return; }
+      const z0 = del.style.zoom;
+      del.style.zoom = '';   // mät höjden utan skalning (inget hinner ritas emellan)
+      let naturlig = del.scrollHeight;
+      for (const b of del.children) naturlig = Math.max(naturlig, b.scrollHeight);
+      const plats = ram.clientHeight - 4;
+      const z = Math.min(1, plats / naturlig);
+      del.style.zoom = z >= 0.995 ? '' : z.toFixed(3);
+      if (del.style.zoom !== z0) del.scrollTop = 0;
+    }
+    function anpassaAlla() {
+      anpassaHojd(document.getElementById('meny'), document.getElementById('menySida'), document.getElementById('menyRad'));
+      anpassaHojd(document.getElementById('slut'), document.getElementById('slutRad'), document.getElementById('slut'));
+    }
+    setInterval(anpassaAlla, 500);
+    addEventListener('resize', anpassaAlla);
     // Versionen (skrivs av publicera.ps1) syns längst ner i SETTINGS, så man ser om uppdateringen kommit fram
     document.getElementById('versionText').textContent = 'Version ' + (window.VERSION || 'local');
 

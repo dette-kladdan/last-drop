@@ -25,6 +25,7 @@
     grus: 'gravel', bla: 'crystal_blue', gron: 'crystal_green', lila: 'crystal_purple',
     bat: 'bat', drone: 'drone', turret: 'turret', stalactite: 'stalactite', block: 'block', lava: 'lava',
     chest: 'chest', bin: 'bin', meteor: 'meteor', boss: 'boss',
+    orbB: 'orb_blue', orbG: 'orb_green', orbP: 'orb_purple',   // kristallkloten som svävar
   };
   // Varje biom har egna väggar, innerhörn och bakgrund
   C.biomer.forEach((b, i) => {
@@ -37,6 +38,7 @@
     ship: '#ddd', flame: '#f90', wall: '#4b4159', bg: '#1b2030', wallTiles: '#4b4159', wallInner: '#4b4159', r: '#7a5a40', R: '#6b6070',
     X: '#5a3a48', Y: '#3a5a78', Q: '#8a3020', K: '#5a2a6a', b: '#48a8f8', g: '#58d070', p: '#b060f0', B: '#f8d848', D: '#58d070',
     grus: '#9a7454', bla: '#48a8f8', gron: '#58d070', lila: '#b060f0', chest: '#c89a20',
+    orbB: '#48a8f8', orbG: '#58d070', orbP: '#b060f0',
   };
   const img = {};
   function laddaBilder() {
@@ -380,6 +382,7 @@
   const HACKBAR = new Set('rRXYQKbgp');
   let W = 0, H = 0, grid = [], liv = [], ytRad = 0;
   let bas = null, zoner = [];
+  let klot = [], kristallAnkare = [];   // kristallkloten som svävar (se KRISTALLKLOT nedan)
 
   function byggVarld() {
     KARTA = flykt ? window.FLYKT : window.KARTA;
@@ -388,15 +391,16 @@
     const forstaBerg = flykt ? 0 : KARTA.findIndex(r => r.includes('#'));
     ytRad = KARTA.findIndex(r => r.includes('.'));
     if (ytRad < 0) ytRad = H;   // flyktbanan har ingen grotta: allt räknas som ute i ljuset
-    grid = []; liv = [];
+    grid = []; liv = []; kristallAnkare = [];
     for (let y = 0; y < H; y++) {
       const fyll = y < forstaBerg ? ' ' : '#';
       const rad = [], lrad = [];
       for (let x = 0; x < W; x++) {
         let ch = KARTA[y][x] ?? fyll;
-        // Lite slump: en vägg som gränsar till grottan kan bli ett kristallblock
-        if (ch === '#' && y > ytRad + 1 && vidGrotta(x, y) && Math.random() < C.slumpKristaller) {
-          ch = ['b', 'g', 'p', 'p'][Math.min(3, biomVid(x, y))];   // blå i sten, grön i is, lila längre ner
+        // b, g och p i kartan = ett kristallklot som svävar på den rutan (byggKlot). Själva rutan är luft.
+        if (ch === 'b' || ch === 'g' || ch === 'p') {
+          kristallAnkare.push({ x, y, typ: ch });
+          ch = '.';
         }
         rad.push(ch);
         lrad.push(HACKBAR.has(ch) ? C.stenar[ch].liv : 0);
@@ -423,6 +427,7 @@
         }
       }
     }
+    if (!flykt) flyttaZonNummer();
     // Varje platta får en låda bredvid sig, där man släpper skattkistor
     korgar = [];
     for (const p of [bas, ...zoner]) {
@@ -441,8 +446,157 @@
       }
     }
     rensaSned();   // kartan och de raka rutorna är klara: räkna backarna på nytt
+    byggKlot();
   }
   let korgar = [];
+  // Drop zonerna numreras uppifrån och ner, så nya zoner i kartan flyttar numren. Hittade zoner och startpunkten
+  // sparas som nummer, så de räknas om efter var zonerna ligger (Dette: man ska inte tappa det man hittat).
+  // GAMLA_ZONER = kartan innan kristallkloten och de nya områdena (december 2026), för sparfiler från då.
+  const GAMLA_ZONER = ['54,47', '20,54', '20,85', '51,92', '16,107', '57,112', '25,134', '26,150', '47,170', '49,195'];
+  function flyttaZonNummer() {
+    const nu = zoner.map(z => z.x0 + ',' + z.y);
+    const forr = spar.zonKarta || GAMLA_ZONER;
+    if (forr.join(';') !== nu.join(';')) {
+      const nyttNr = id => nu.indexOf(forr[id]);
+      spar.zoner = (spar.zoner || []).map(nyttNr).filter(i => i >= 0);
+      if (typeof spar.start === 'number' && spar.start >= 0) {
+        const n = nyttNr(spar.start);
+        if (n >= 0) spar.start = n; else delete spar.start;
+        valdStart = typeof spar.start === 'number' ? spar.start : -1;
+      }
+    }
+    if (forr.join(';') !== nu.join(';') || !spar.zonKarta) { spar.zonKarta = nu; spara(); }
+  }
+
+  // ---------------------------------------------------------
+  //  KRISTALLKLOT (Dette, december 2026): kristallerna svävar fritt i luften,
+  //  så högt över marken att man måste hovra för att nå dem med lasern
+  // ---------------------------------------------------------
+  const KLOT_BILD = { b: 'orbB', g: 'orbG', p: 'orbP' };
+  const KLOT_FARG = { b: [72, 168, 248], g: [88, 208, 112], p: [176, 96, 240] };
+  // Hur långt lasern kan nå som mest (fullt uppgraderad Laser Range), plus marginal
+  function klotMinAvstand() {
+    const u = C.uppgraderingar.find(x => x.id === 'rackvidd');
+    const max = Math.max(C.laserRackvidd, ...(u ? u.nivaer.map(n => n[1]) : []));
+    return max + C.klot.marginal;
+  }
+  // Får ett klot sväva mitt i den här rutan? Luft runt omkring, och ingen mark inom laserns räckvidd.
+  function klotPlats(tx, ty, minD) {
+    if (ty <= ytRad + 1) return false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const c = ruta(tx + dx, ty + dy);
+      if (FAST.has(c) || c === 'L' || c === ' ') return false;
+    }
+    const cx = tx * T + T / 2, cy = ty * T + T / 2, n = Math.ceil(minD / T) + 1;
+    for (let fy = ty - 1; fy <= ty + n + 1; fy++) for (let fx = tx - n; fx <= tx + n; fx++) {
+      // mark = fast ruta med luft ovanför: där kan raketen stå (mitten cirka 7 pixlar över ytan)
+      if (!arFast(fx, fy) || arFast(fx, fy - 1) || ruta(fx, fy - 1) === 'L') continue;
+      const sx = Math.max(fx * T + 2, Math.min(fx * T + T - 2, cx)), sy = fy * T - 7;
+      if (Math.hypot(cx - sx, cy - sy) < minD) return false;
+    }
+    // inte för nära landningsplattorna
+    for (const p of [bas, ...zoner]) if (p && Math.abs(p.cx - cx) < 4 * T && Math.abs(p.topp - cy) < 5 * T) return false;
+    return true;
+  }
+  function byggKlot() {
+    klot = [];
+    if (flykt) return;
+    const minD = klotMinAvstand(), upptagen = new Set();
+    const ledig = (x, y) => { for (const o of klot) if (Math.abs(o.tx - x) < 3 && Math.abs(o.ty - y) < 3) return false; return true; };
+    const nytt = (tx, ty, typ) => {
+      const st = C.stenar[typ];
+      klot.push({ tx, ty, typ, bx: tx * T + T / 2, by: ty * T + T / 2, x: tx * T + T / 2, y: ty * T + T / 2,
+        fas: rutHash(tx, ty, 77) * 6.28, liv: st.liv, max: st.liv, r: C.klot.radie, skakT: 0 });
+    };
+    // 1. Kristallerna i kartan: på sin ruta, eller närmaste lediga plats i luften om rutan inte duger
+    //    (sök genom grottan, inte genom berget). verktyg/bygg-klotkarta.ps1 har redan valt bra rutor.
+    let missade = 0;
+    for (const a of kristallAnkare) {
+      const sett = new Set([a.x + ',' + a.y]), ko = [[a.x, a.y, 0]];
+      let hittad = null;
+      while (ko.length) {
+        const [x, y, d] = ko.shift();
+        if (klotPlats(x, y, minD) && ledig(x, y)) { hittad = [x, y]; break; }
+        if (d >= C.klot.sokRadie) continue;
+        for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) {
+          const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+          if (sett.has(k) || arFast(nx, ny) || ruta(nx, ny) === 'L') continue;
+          sett.add(k); ko.push([nx, ny, d + 1]);
+        }
+      }
+      a.plats = hittad;
+      if (hittad) nytt(hittad[0], hittad[1], a.typ); else missade++;
+    }
+    // 2. Några extra slumpade klot varje runda, så det lönar sig att leta
+    const platser = [];
+    for (let ty = ytRad + 2; ty < H; ty++) for (let tx = 0; tx < W; tx++) if (klotPlats(tx, ty, minD)) platser.push([tx, ty]);
+    for (let i = 0, forsok = 0; i < C.klot.slumpAntal && platser.length && forsok < 500; forsok++) {
+      const [tx, ty] = platser[Math.floor(Math.random() * platser.length)];
+      if (!ledig(tx, ty)) continue;
+      nytt(tx, ty, ['b', 'g', 'p', 'p'][Math.min(3, biomVid(tx, ty))]);
+      i++;
+    }
+    if (missade && window.LD) console.log('Kristallklot: ' + missade + ' kristaller i kartan hittade ingen plats i luften');
+  }
+  function uppdateraKlot(dt) {
+    const g = C.klot.gung, dr = C.klot.drift;
+    for (const o of klot) {
+      o.skakT = Math.max(0, o.skakT - dt);
+      const skak = o.skakT > 0 ? slump(-0.8, 0.8) : 0;
+      o.x = o.bx + Math.sin(tid * 0.5 + o.fas) * dr + skak;
+      o.y = o.by + Math.sin(tid * 1.1 + o.fas * 2) * g;
+    }
+  }
+  // Raketen krockar med kloten som med en vägg (Dette): studsar, och för hårt kostar bränsle som en väggkrock
+  function kolliderKlot() {
+    let krock = 0;
+    for (const o of klot) {
+      const dx = skepp.x - o.x, dy = skepp.y - o.y;
+      if (Math.abs(dx) > 20 || Math.abs(dy) > 20) continue;
+      const d = Math.hypot(dx, dy), min = SKEPP_R + o.r;
+      if (d >= min || d < 0.01) continue;
+      const nx = dx / d, ny = dy / d;
+      skepp.x = o.x + nx * min; skepp.y = o.y + ny * min;
+      const vn = skepp.vx * nx + skepp.vy * ny;
+      if (vn < 0) {
+        krock = Math.max(krock, -vn);
+        const studs = -vn > 15 ? C.klot.studs : 0.1;
+        skepp.vx -= (1 + studs) * vn * nx; skepp.vy -= (1 + studs) * vn * ny;
+        o.skakT = 0.2;
+      }
+    }
+    return krock;
+  }
+  function brytKlot(o) {
+    klot = klot.filter(k => k !== o);
+    uppdragFram('hacka');
+    const st = C.stenar[o.typ];
+    for (const typ of TYPER) {
+      const n = antalAv(st[typ]);
+      for (let i = 0; i < n; i++) plock.push({ x: o.x + slump(-4, 4), y: o.y + slump(-4, 4), vx: slump(-40, 40), vy: slump(-60, 10), typ, t: 0 });
+    }
+    const [r, g, b] = KLOT_FARG[o.typ];
+    for (let i = 0; i < 16; i++) {
+      partiklar.push({ x: o.x + slump(-6, 6), y: o.y + slump(-6, 6), vx: slump(-70, 70), vy: slump(-70, 40), liv: slump(0.3, 0.8),
+        farg: i % 3 ? '#5a4e62' : 'rgb(' + r + ',' + g + ',' + b + ')', s: Math.random() < 0.4 ? 2 : 1 });
+    }
+    ljud.bryt();
+  }
+  function ritaKlot() {
+    const kx = kamera.x, ky = kamera.y, cw = canvas.width, ch = canvas.height;
+    for (const o of klot) {
+      if (o.x < kx - 20 || o.x > kx + cw + 20 || o.y < ky - 20 || o.y > ky + ch + 20) continue;
+      const px = Math.round(o.x - 8), py = Math.round(o.y - 9);
+      rita(KLOT_BILD[o.typ], px, py);
+      // sprickor när lasern har hackat på det
+      const f = 1 - o.liv / o.max;
+      if (f > 0.01) {
+        ctx.fillStyle = '#120d1f';
+        const n = Math.floor(f * SPRICKA.length);
+        for (let i = 0; i < n; i++) ctx.fillRect(px + SPRICKA[i][0], py + 4 + Math.min(11, SPRICKA[i][1]), 1, 1);
+      }
+    }
+  }
   // Kistan levereras genom att man släpper den i lådan. Plattor som saknar låda tar emot kistan vid landning.
   const harKorg = p => korgar.some(k => k.platta === p);
   // Vilket biom en ruta tillhör (gränsen är lite ojämn så den inte blir spikrak)
@@ -1213,6 +1367,7 @@
     // Flyktbanan: kommer man upp över toppen har man lämnat planeten
     if (flykt && skepp.y < 2 * T) return flyktKlar();
     const harBransle = bransle > 0;
+    uppdateraKlot(dt);
     // Står raketen på marken (eller en backe) går den inte att vrida. Man får lyfta först.
     // Undantag (Dette): har den landat upp och ner eller på sidan går den att vrida, annars sitter man fast.
     if (harBransle && (!mark || Math.abs(skepp.a) > C.vridPaMarkVinkel)) {
@@ -1248,6 +1403,8 @@
       if (skepp.y < tak) { skepp.y = tak; if (skepp.vy < 0) skepp.vy = 0; }
       const k = kollidera();
       if (k.krock > maxKrock) maxKrock = k.krock;
+      const kk = kolliderKlot();   // kristallkloten är hinder (Dette)
+      if (kk > maxKrock) maxKrock = kk;
       if (k.mark) { mark = true; if (k.ny !== undefined) markN = [k.nx, k.ny]; }
       if (k.platta) paPlatta = k.platta;
       if (krok) kistKrock = Math.max(kistKrock, repSteg(h));
@@ -1909,6 +2066,12 @@
         if (d < bastD) { bastD = d; bast = { tx, ty, cx, cy }; }
       }
     }
+    // Kristallkloten i luften
+    for (const o of klot) {
+      const d = Math.hypot(o.x - skepp.x, o.y - skepp.y);
+      if (d > rv || d >= bastD || !fritt(skepp.x, skepp.y, o.x, o.y, -99, -99)) continue;
+      bastD = d; bast = { klot: o, cx: o.x, cy: o.y };
+    }
     if (!bast) {
       if (forHard && hardTextT <= 0) {
         text(forHard.cx, forHard.cy - 10, 'Too hard! Needs Laser Mk ' + ['I', 'II', 'III', 'IV', 'V'][forHard.niva - 1], '#ffb040');
@@ -1917,14 +2080,16 @@
       return;
     }
     laserMal = bast;
-    liv[bast.ty][bast.tx] -= C.laserStyrka * dt;
+    if (bast.klot) bast.klot.liv -= C.laserStyrka * dt;
+    else liv[bast.ty][bast.tx] -= C.laserStyrka * dt;
     bransle -= C.bransleLaser * dt;
     if (Math.random() < 0.6) {
       partiklar.push({ x: bast.cx + slump(-4, 4), y: bast.cy + slump(-4, 4), vx: slump(-40, 40), vy: slump(-50, 10), liv: 0.3, farg: Math.random() < 0.5 ? '#ffe080' : '#ff7090', s: 1 });
     }
     laserLjudT -= dt;
     if (laserLjudT <= 0) { ljud.laser(); laserLjudT = 0.07; }
-    if (liv[bast.ty][bast.tx] <= 0) bryt(bast.tx, bast.ty);
+    if (bast.klot) { if (bast.klot.liv <= 0) { brytKlot(bast.klot); laserMal = null; } }
+    else if (liv[bast.ty][bast.tx] <= 0) bryt(bast.tx, bast.ty);
   }
 
   function bryt(tx, ty) {
@@ -2486,14 +2651,10 @@
     }
     // kristallerna skimrar: ett svagt färgat sken som andas, och små gnistor som tänds och släcks
     if (C.kristallSken) {
-      const x0 = Math.floor(kx / T) - 1, x1 = Math.ceil((kx + cw) / T) + 1;
-      const y0 = Math.floor(ky / T) - 1, y1 = Math.ceil((ky + ch) / T) + 1;
-      const FARG = { b: [72, 168, 248], g: [88, 208, 112], p: [176, 96, 240] };
-      for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-        const c = ruta(tx, ty);
-        if (!FARG[c]) continue;
-        const [x, y] = siktPunkt(tx, ty), h = rutHash(tx, ty, 55), [r, g, b] = FARG[c];
-        const andas = 0.6 + 0.4 * Math.sin(tid * (1.5 + h) + h * 30);
+      for (const o of klot) {
+        if (o.x < kx - 20 || o.x > kx + cw + 20 || o.y < ky - 20 || o.y > ky + ch + 20) continue;
+        const tx = o.tx, ty = o.ty, x = o.x, y = o.y - 2, h = o.fas / 6.28, [r, g, b] = KLOT_FARG[o.typ];
+        const andas = 0.6 + 0.4 * Math.sin(tid * 1.7 + o.fas * 5);
         const rad = C.kristallSken * (0.85 + 0.15 * andas);
         const grad = ctx.createRadialGradient(x, y, 0, x, y, rad);
         grad.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',' + (0.12 * andas).toFixed(2) + ')');
@@ -2714,16 +2875,18 @@
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
       const c = ruta(tx, ty);
       if (c === 'L') ljushal(tx * T + 8 - kx, ty * T + 8 - ky, 22, 0.8);
-      // kristallerna lyser pyttelite och skimrar
-      else if (C.kristallSken && (c === 'b' || c === 'g' || c === 'p')) {
-        const [x, y] = siktPunkt(tx, ty), h = rutHash(tx, ty, 55);
-        const andas = 0.6 + 0.4 * Math.sin(tid * (1.5 + h) + h * 30);
-        if (eget > 0) ljushal(x - kx, y - ky, C.kristallSken * (0.85 + 0.15 * andas), (0.12 + 0.13 * andas) * eget);
-      } else if (c === '#' && eget > 0) {
+      else if (c === '#' && eget > 0) {
         // lysande svampar och glödande magma lyser upp sin omgivning
         const d = dekorVid(tx, ty), l = d && dekorLjus(d, tx, ty);
         if (l) ljushal(l[0] - kx, l[1] - ky, l[2] * (0.5 + 0.5 * eget), l[3] * eget);
       }
+    }
+    // kristallkloten lyser pyttelite och skimrar
+    if (C.kristallSken && eget > 0) for (const o of klot) {
+      const x = o.x - kx, y = o.y - ky;
+      if (x < -30 || y < -30 || x > cw + 30 || y > ch + 30) continue;
+      const andas = 0.6 + 0.4 * Math.sin(tid * 1.7 + o.fas * 5);
+      ljushal(x, y - 2, C.kristallSken * (0.85 + 0.15 * andas), (0.12 + 0.13 * andas) * eget);
     }
     // lysmaskarna lyser upp runt sig
     if (eget > 0) for (const m of lysmaskar) {
@@ -2798,6 +2961,7 @@
     ritaTon();          // biomets färgton över berg och bakgrund
     ritaKristaller();
     ritaAllDekor();     // mossa, istappar, svampar, magma
+    ritaKlot();         // kristallkloten som svävar
     // Lådorna bredvid plattorna (pilen guppar lite så man ser dem)
     for (const g of korgar) rita('bin', g.tx * T, g.ty * T + (Math.sin(tid * 3) > 0.6 ? -1 : 0));
     // Nya raketen köpt: blinkande pilar över basen som visar att man ska flyga uppåt
@@ -2928,8 +3092,9 @@
 
     // Livmätare på stenen som hackas
     if (laserMal && lage === 'spel') {
-      const c = ruta(laserMal.tx, laserMal.ty);
-      if (HACKBAR.has(c)) livMatare(laserMal.cx - 7, laserMal.cy - 13, 14, liv[laserMal.ty][laserMal.tx] / C.stenar[c].liv, '#58d070');
+      const o = laserMal.klot, c = o ? null : ruta(laserMal.tx, laserMal.ty);
+      if (o) { laserMal.cx = o.x; laserMal.cy = o.y; livMatare(o.x - 7, o.y - 16, 14, o.liv / o.max, '#58d070'); }
+      else if (HACKBAR.has(c)) livMatare(laserMal.cx - 7, laserMal.cy - 13, 14, liv[laserMal.ty][laserMal.tx] / C.stenar[c].liv, '#58d070');
     }
 
     // Laserstråle
@@ -3164,7 +3329,8 @@
 
   // Testläge: lägg till ?debug i adressen för att kunna flytta raketen från konsolen
   if (new URLSearchParams(location.search).has('debug')) {
-    window.LD = { skepp, ruta, get W() { return W; }, get H() { return H; }, get ytRad() { return ytRad; }, get bas() { return bas; }, get zoner() { return zoner; }, get mork() { return morkNu; }, get fiender() { return fiender; }, get faror() { return faror; }, fyll() { bransle = C.bransleMax; }, tom() { bransle = 0; }, get bransle() { return bransle; }, get fps() { return fps; },
+    window.LD = { skepp, ruta, get W() { return W; }, get H() { return H; }, get ytRad() { return ytRad; }, get bas() { return bas; }, get zoner() { return zoner; }, get mork() { return morkNu; }, get fiender() { return fiender; }, get klot() { return klot; }, get ankare() { return kristallAnkare; },
+      klotPlatser() { const m = klotMinAvstand(), ut = []; for (let y = ytRad + 2; y < H; y++) for (let x = 0; x < W; x++) if (klotPlats(x, y, m)) ut.push([x, y]); return ut; }, get faror() { return faror; }, fyll() { bransle = C.bransleMax; }, tom() { bransle = 0; }, get bransle() { return bransle; }, get fps() { return fps; },
       pengar(n) { spar.pengar += n; spara(); },
       nollstall() { spar.nivaer = {}; spara(); tillampaUppgraderingar(); },
       kista(bi = 1) { nyKista(skepp.x + 20, skepp.y - 10, bi); },

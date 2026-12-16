@@ -73,7 +73,21 @@ window.CONFIG = {
 
   // Chans per vägg-ruta (som gränsar till grottan) att bli ett slumpat kristallblock varje runda.
   // Blå högt upp, gröna i mitten, lila längst ner. 0 = bara kristallerna i kartan.
-  slumpKristaller: 0.008,
+  slumpKristaller: 0.008,   // används inte längre (kristallerna svävar som klot, se klot nedan)
+
+  // ---- Kristallklot (Dette, december 2026) ----
+  // Kristallerna svävar fritt i luften som stenklot med kristaller i. De ligger så högt över marken att
+  // lasern inte når dem när man står på marken, inte ens med fullt uppgraderad Laser Range, så man måste hovra.
+  // Kristallerna i kartan (b, g, p i karta.js) blir klot på närmaste lediga ställe i luften, samma varje runda.
+  klot: {
+    radie: 6,             // hur stort klotet är när man krockar med det (pixlar)
+    marginal: 10,         // extra avstånd utöver laserns längsta räckvidd, mellan marken och klotet (pixlar)
+    gung: 2.5,            // hur mycket de gungar upp och ner (pixlar)
+    drift: 2,             // hur mycket de glider åt sidan (pixlar)
+    sokRadie: 14,         // hur långt (rutor) en kristall i kartan får flytta för att hitta en plats i luften
+    slumpAntal: 30,       // hur många extra klot som slumpas ut varje runda (blå högt upp, gröna i mitten, lila längst ner)
+    studs: 0.35,          // hur mycket raketen studsar när den krockar med ett klot
+  },
 
   // ---- Biomer (utseende efter djup) ----
   // franDjup: från hur många meter (rutor) under marken biomet börjar.

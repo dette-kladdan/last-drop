@@ -5,13 +5,13 @@
 //  utan nät används den sparade kopian.
 //  Lägger du till en ny bild eller fil: skriv in den i FILER nedan.
 // =============================================================
-const VERSION = '2026-12-16 22:26';   // skrivs av publicera.ps1, så att telefonen märker att det finns en ny version
+const VERSION = '2026-12-16 22:56';   // skrivs av publicera.ps1, så att telefonen märker att det finns en ny version
 const CACHE = 'lastdrop';
 const FILER = [
   './', 'index.html', 'manifest.json', 'version.js', 'config.js', 'karta.js', 'flykt.js', 'spel.js',
   ...['bat', 'bin', 'block', 'boss', 'cave_bg', 'cave_bg_is', 'cave_bg_lava', 'cave_bg_morker', 'chest',
     'crystal_blue', 'crystal_green', 'crystal_purple', 'drone', 'flame', 'gravel', 'lava', 'meteor',
-    'ore_blue', 'ore_green', 'ore_purple', 'pad_base', 'pad_drop', 'rock_core', 'rock_deep', 'rock_hard',
+    'ore_blue', 'ore_green', 'ore_purple', 'orb_blue', 'orb_green', 'orb_purple', 'pad_base', 'pad_drop', 'rock_core', 'rock_deep', 'rock_hard',
     'rock_soft', 'rock_super', 'rock_ultra', 'ship', 'stalactite', 'turret', 'wall', 'wall_inner',
     'wall_inner_is', 'wall_inner_lava', 'wall_inner_morker', 'wall_slopes', 'wall_slopes_is',
     'wall_slopes_lava', 'wall_slopes_morker', 'wall_tiles', 'wall_tiles_is', 'wall_tiles_lava',
