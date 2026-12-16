@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Last Drop",
+  "short_name": "Last Drop",
+  "description": "Fly a rocket through caves, mine crystals and get home before the fuel runs out.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#120d1f",
+  "theme_color": "#120d1f",
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "assets/icon_192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon_512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon_192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icon_512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

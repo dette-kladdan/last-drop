@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Last Drop</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icon_192.png">
+<link rel="apple-touch-icon" href="assets/icon_192.png">
+<meta name="theme-color" content="#120d1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #120d1f; color: #e8e8f0;
+    font-family: "Courier New", ui-monospace, monospace; font-weight: bold;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    touch-action: none;
+  }
+  canvas#spel {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+  .dold { display: none !important; }
+
+  /* ---- HUD ---- */
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0; padding: 10px 14px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; font-size: 13px; text-shadow: 2px 2px 0 #000;
+  }
+  .rad { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .rad .etikett { width: 64px; }
+  .matare { width: 150px; height: 12px; background: #1a1423; border: 2px solid #e8e8f0; }
+  .matare > div { height: 100%; background: #f8d848; transition: width 0.1s linear; }
+  .matare > div.lag { background: #ff4a4a; animation: blink 0.4s steps(2) infinite; }
+  #skick { background: #48a8f8; }
+  @keyframes blink { 50% { opacity: 0.3; } }
+  .hoger { text-align: right; line-height: 1.6; }
+  .mynt { color: #f8d848; }
+
+  /* ---- Knappar på skärmen ---- */
+  #kontroller { position: fixed; inset: auto 0 0 0; height: 0; }
+  .styrknapp {
+    position: fixed; bottom: 24px; width: 86px; height: 86px; border-radius: 50%;
+    border: 3px solid rgba(232,232,240,0.6); background: rgba(26,20,35,0.45);
+    color: #e8e8f0; font: inherit; font-size: 28px; touch-action: none; cursor: pointer;
+  }
+  .styrknapp.nere { background: rgba(248,216,72,0.45); }
+  #knappV { left: 24px; }
+  #knappH { left: 124px; }
+  #knappGas { right: 28px; width: 110px; height: 110px; font-size: 22px; }
+  /* Släpp kistan: syns bara när en kista hänger i kroken */
+  #knappSlapp { right: 48px; bottom: 150px; width: 70px; height: 70px; font-size: 14px; border-color: rgba(248,216,72,0.8); color: #f8d848; }
+  #knappSlapp.dold { display: none; }
+
+  /* ---- Bränslevarning: röd kant runt skärmen och blinkande text ---- */
+  #bransleVarning { position: fixed; inset: 0; pointer-events: none; animation: varnBlink 0.8s steps(2, jump-none) infinite; box-shadow: inset 0 0 50px 12px rgba(220,30,30,0.55); }
+  #bransleVarning span { position: absolute; top: 22%; left: 0; right: 0; text-align: center; font-size: 26px; color: #ff4040; text-shadow: 3px 3px 0 #300; letter-spacing: 3px; }
+  #bransleVarning.dold { display: none; }
+  #bransleVarning.kritisk { animation-duration: 0.4s; }
+  @keyframes varnBlink { 0% { opacity: 1; } 100% { opacity: 0.15; } }
+
+  /* ---- Menyer ---- */
+  .overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: rgba(18,13,31,0.72); padding: 20px; overflow: auto;
+  }
+  h1 { font-size: 46px; margin: 0 0 6px; color: #f8d848; letter-spacing: 4px; text-shadow: 4px 4px 0 #d04040; }
+  h2 { font-size: 34px; margin: 0 0 12px; color: #f8d848; text-shadow: 3px 3px 0 #d04040; }
+  .overlay p { margin: 8px 0; }
+  .overlay button {
+    font: inherit; font-size: 16px; color: #e8e8f0; background: #2a2234;
+    border: 3px solid #e8e8f0; padding: 8px 16px; margin: 4px; cursor: pointer;
+  }
+  .overlay button:hover { background: #3a3248; }
+  .overlay button.vald { background: #2860c0; border-color: #b8f4ff; }
+  .overlay button.stor { font-size: 22px; padding: 12px 28px; margin-top: 16px; background: #d04040; border-color: #f8d848; }
+  #meny { justify-content: flex-start; }
+  #menyRad { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; margin: auto 0; }
+  #menySida { display: flex; flex-direction: column; align-items: center; }
+  #startScroll { max-height: 72vh; overflow-y: auto; border: 2px solid #5a5070; }
+  #startRam { position: relative; }
+  #startBild { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+  /* startpunkterna på kartan */
+  .overlay button.startPunkt { position: absolute; transform: translate(-50%, -100%); margin: 0; padding: 1px 4px; font-size: 10px; border-width: 2px;
+    background: #2a5a34; border-color: #b8ffb0; white-space: nowrap; }
+  .overlay button.startPunkt.vald { background: #d04040; border-color: #f8d848; font-size: 12px; z-index: 2; }
+  .hjalp { font-size: 12px; color: #a098c0; margin-top: 18px !important; line-height: 1.6; }
+  table { margin: 0 auto 8px; border-collapse: collapse; font-size: 15px; }
+  td { padding: 3px 12px; text-align: left; }
+  td:last-child { text-align: right; }
+  tr.linje td { border-top: 2px solid #555a6e; }
+  tr.summa td { color: #f8d848; font-size: 18px; }
+
+  #helskarmKnapp {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    width: 40px; height: 40px; font-size: 20px; line-height: 1;
+    color: #e8e8f0; background: rgba(26,20,35,0.5); border: 2px solid rgba(232,232,240,0.5);
+    cursor: pointer; z-index: 5;
+  }
+  #toast {
+    position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+    background: #1f6a34; border: 2px solid #58d070; padding: 8px 14px; font-size: 14px;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none; text-shadow: 1px 1px 0 #000;
+  }
+  #toast.visa { opacity: 1; }
+
+  /* ---- Skillträdet ---- */
+  #trad { justify-content: flex-start; background: rgba(18,13,31,0.94); }
+  #trad h2 { margin-top: 4px; }
+  .overlay button.reklamKnapp { background: #2a8040; border-color: #b8ffb0; }
+  #reklam { background: #000; z-index: 20; }
+  .energiText { color: #80e0ff; }
+  /* Pausknapp och världskarta */
+  #kartKnapp { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 4; font: inherit; font-size: 13px;
+    color: #e8e8f0; background: rgba(26,20,35,0.6); border: 2px solid rgba(232,232,240,0.6); padding: 6px 12px; cursor: pointer; }
+  #kartKnapp.dold { display: none; }
+  #karta { background: rgba(8,6,14,0.96); flex-direction: row; gap: 18px; flex-wrap: wrap; }
+  #karta .mynt { width: 100%; }
+  #kartScroll { max-height: 72vh; overflow-y: auto; border: 2px solid #5a5070; }
+  #kartRam { position: relative; }
+  #kartBild { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+  #kartPrick { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; background: #ff4040; border: 1px solid #fff; border-radius: 50%; animation: varnBlink 0.6s steps(2, jump-none) infinite; }
+  #karta button.stor { margin-top: 0; }
+  #meny .energiText { margin-left: 14px; }
+  #testKnappar { margin-top: 10px; }
+  #testKnappar button { font-size: 12px; border-color: #58f070; color: #58f070; }
+  #testKnappar.dold { display: none; }
+  /* tillbaka-knapp uppe till vänster i skillträdet (följer med när man scrollar) */
+  #trad #tradTillbakaUppe { position: fixed; top: 10px; left: 10px; z-index: 5; margin: 0; font-size: 15px; padding: 8px 14px; background: #d04040; border-color: #f8d848; }
+  #tradYta { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: min(100%, 740px); gap: 14px 6px; margin: 6px auto 10px; }
+  #tradYta svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .grenRubrik { font-size: 12px; color: #a098c0; text-align: center; letter-spacing: 1px; }
+  .overlay button.nod {
+    position: relative; z-index: 1; margin: 0; padding: 5px 3px; font-size: 11px; overflow-wrap: anywhere; line-height: 1.35;
+    background: #2a2234; border: 3px solid #6a6080; text-align: center; min-height: 74px;
+  }
+  .nod .namn { color: #f8d848; font-size: 13px; }
+  .nod .pips { letter-spacing: 1px; color: #58d070; }
+  .nod .info { color: #c8c0e0; font-size: 11px; }
+  .nod .pris { font-size: 12px; }
+  .overlay button.nod.kan { border-color: #58d070; }
+  .overlay button.nod.kan:hover { background: #24402e; }
+  .overlay button.nod.dyr .pris { color: #ff8a8a; }
+  .overlay button.nod.last { opacity: 0.45; cursor: default; }
+  .overlay button.nod.max { border-color: #f8d848; }
+  .overlay button.nod.raket { grid-column: 2 / span 4; border-color: #d04040; }
+  /* ---- Uppdrag (quests) och diamanter ---- */
+  .diamant { color: #7ef0ff; }
+  .overlay button.diamantKnapp { border-color: #7ef0ff; color: #7ef0ff; }
+  .uppdragLista { width: min(100%, 380px); margin: 12px auto 0; padding: 6px 10px; border: 2px solid #5a5070; background: rgba(26,20,35,0.7); font-size: 12px; text-align: left; }
+  .uppdragRubrik { display: flex; justify-content: space-between; color: #f8d848; font-size: 13px; margin-bottom: 4px; letter-spacing: 1px; }
+  .uppdrag { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-top: 1px solid #3a3248; }
+  .uppdrag span:last-child { white-space: nowrap; }
+  .uppdrag.huvud { color: #f8d848; }
+  .uppdrag.klar { color: #58d070; }
+  .overlay button.claimKnapp { margin: 0; padding: 2px 8px; font-size: 12px; background: #2a8040; border: 2px solid #b8ffb0; color: #fff; animation: claimPuls 0.9s ease-in-out infinite; }
+  @keyframes claimPuls { 50% { background: #3aa858; } }
+  #karta .uppdragLista { width: min(100%, 380px); }
+  #dtrad { justify-content: flex-start; background: rgba(18,13,31,0.94); }
+  #dtrad #dtradTillbakaUppe { position: fixed; top: 10px; left: 10px; z-index: 5; margin: 0; font-size: 15px; padding: 8px 14px; background: #d04040; border-color: #f8d848; }
+  #dtradYta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 560px); gap: 8px; margin: 6px auto 10px; }
+  #testKnappar2 button { font-size: 12px; border-color: #58f070; color: #58f070; }
+  /* ---- Inställningar ---- */
+  #installningar { background: rgba(8,6,14,0.94); z-index: 10; }
+  .instRad { display: grid; grid-template-columns: 140px 1fr 48px; align-items: center; gap: 10px; width: min(100%, 380px); margin: 10px 0; font-size: 15px; text-align: left; white-space: nowrap; }
+  .instRad input[type=range] { width: 100%; accent-color: #f8d848; }
+  .instRad input[type=checkbox] { width: 26px; height: 26px; accent-color: #58d070; }
+  .instRad .varde { width: 44px; text-align: right; color: #f8d848; }
+  #devInfo { position: fixed; left: 14px; top: 58px; font-size: 12px; color: #58f070; text-shadow: 1px 1px 0 #000; pointer-events: none; line-height: 1.5; }
+  #kartDev { font-size: 12px; color: #58f070; width: 100%; margin: 4px 0 0; }
+</style>
+</head>
+<body>
+  <canvas id="spel"></canvas>
+
+  <div id="hud" class="dold">
+    <div>
+      <div class="rad"><span class="etikett">FUEL</span><div class="matare"><div id="bransle"></div></div></div>
+      <div class="rad"><span class="etikett">CARGO</span><div class="matare"><div id="skick"></div></div><span id="lastText"></span></div>
+    </div>
+    <div class="hoger">
+      <div class="mynt"><span id="hudPengar">0</span> coins</div>
+      <div>Depth: <span id="djup">0 m</span></div>
+    </div>
+  </div>
+
+  <!-- Developer mode: visar var man är (rutor och pixlar), så att Dette kan säga till om ett visst ställe -->
+  <div id="devInfo" class="dold"></div>
+
+  <div id="bransleVarning" class="dold"><span>LOW FUEL!</span></div>
+
+  <div id="kontroller" class="dold">
+    <button class="styrknapp" id="knappV" data-knapp="v">◀</button>
+    <button class="styrknapp" id="knappH" data-knapp="h">▶</button>
+    <button class="styrknapp" id="knappGas" data-knapp="gas">GAS</button>
+    <button class="styrknapp dold" id="knappSlapp">DROP</button>
+  </div>
+
+  <button id="helskarmKnapp" title="Fullscreen">⛶</button>
+  <button id="kartKnapp" class="dold" title="Pause / map">MAP</button>
+
+  <div id="karta" class="overlay dold">
+    <p class="mynt" style="margin:0 0 6px">PAUSED · <span id="kartDjup"></span></p>
+    <div id="kartScroll">
+      <div id="kartRam">
+        <canvas id="kartBild"></canvas>
+        <div id="kartPrick"></div>
+      </div>
+    </div>
+    <p id="kartDev" class="dold"></p>
+    <button id="kartStang" class="stor">RESUME</button>
+    <button id="kartInst">SETTINGS</button>
+    <div class="uppdragLista"></div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div id="meny" class="overlay dold">
+    <div id="menyRad">
+      <!-- Världskartan: tryck på basen eller en hittad drop zone för att välja var rundan börjar -->
+      <div id="startScroll"><div id="startRam"><canvas id="startBild"></canvas></div></div>
+      <div id="menySida">
+        <h1>LAST DROP</h1>
+        <p class="mynt">Coins: <span id="menyPengar">0</span> <span class="energiText"></span></p>
+        <p>Tap the map to choose where to start:</p>
+        <p id="startNamn" class="mynt"></p>
+        <button id="startKnapp" class="stor">LAUNCH</button>
+        <button id="tradKnapp">UPGRADES</button>
+        <button id="dtradKnapp" class="diamantKnapp">◆ DIAMONDS</button>
+        <button id="instKnapp">SETTINGS</button>
+        <div class="uppdragLista"></div>
+      </div>
+    </div>
+    <p class="hjalp">
+      Keyboard: left/right arrows (or A D) to turn · up arrow / W / space for thrust · Enter to launch<br>
+      Fly close to rock and the laser mines it automatically. Land softly and upright on a pad to drop off your loot.
+    </p>
+  </div>
+
+  <div id="slut" class="overlay dold">
+    <h2 id="slutRubrik"></h2>
+    <div id="slutText"></div>
+    <div>
+      <button id="igenKnapp" class="stor">ONE MORE RUN</button>
+    </div>
+    <p class="mynt energiText"></p>
+    <div>
+      <button id="tradKnapp2">UPGRADES</button>
+      <button id="dtradKnapp2" class="diamantKnapp">◆ DIAMONDS</button>
+      <button id="menyKnapp">Choose starting point</button>
+    </div>
+    <div class="uppdragLista"></div>
+  </div>
+
+  <!-- Diamantträdet: permanenta små uppgraderingar som köps med diamanter från uppdrag -->
+  <div id="dtrad" class="overlay dold">
+    <button id="dtradTillbakaUppe">◀ BACK</button>
+    <h2 class="diamant">DIAMOND UPGRADES</h2>
+    <p class="diamant">◆ <span id="dtradDiamanter">0</span> diamonds</p>
+    <p class="hjalp" style="margin-top:0 !important">Permanent upgrades that stay with you, even on the next planet.<br>Earn diamonds by completing quests.</p>
+    <div id="dtradYta"></div>
+    <div><button id="dtradTillbaka" class="stor">BACK</button></div>
+    <div id="testKnappar2"><button id="fuskDiamant">TEST: +10 diamonds</button></div>
+  </div>
+
+  <div id="trad" class="overlay dold">
+    <button id="tradTillbakaUppe">◀ BACK</button>
+    <h2>UPGRADES</h2>
+    <p class="mynt">Coins: <span id="tradMynt">0</span></p>
+    <div id="tradYta"></div>
+    <div><button id="tradTillbaka" class="stor">BACK</button></div>
+    <div id="testKnappar">
+      <button id="fuskKnapp">TEST: +1000 coins</button>
+      <button id="fuskEnergi">TEST: Fill energy</button>
+      <button id="aterstallSkills">TEST: Reset skills, coins &amp; quests</button>
+    </div>
+    <button id="nollstallKnapp" style="font-size:11px;opacity:0.6;margin-top:14px">Reset all progress</button>
+  </div>
+
+  <div id="energiSlut" class="overlay dold">
+    <h2>OUT OF ENERGY</h2>
+    <p>Each run costs <span id="energiKostnad">5</span> energy.</p>
+    <p class="mynt energiText"></p>
+    <p id="energiNasta" style="font-size:13px;opacity:0.8"></p>
+    <button id="energiReklam" class="stor reklamKnapp">▶ WATCH AD: REFILL ENERGY</button>
+    <button id="energiTillbaka">Back</button>
+  </div>
+
+  <div id="installningar" class="overlay dold">
+    <h2>SETTINGS</h2>
+    <label class="instRad">Music <input type="range" id="instMusik" min="0" max="100" step="5"> <span class="varde" id="instMusikV"></span></label>
+    <label class="instRad">Sound effects <input type="range" id="instEffekter" min="0" max="100" step="5"> <span class="varde" id="instEffekterV"></span></label>
+    <label class="instRad">Developer mode <input type="checkbox" id="instDev"></label>
+    <p class="hjalp" style="margin-top:4px !important">Developer mode shows your position on screen and on the map.<br>Tap the map to see the position of any spot.</p>
+    <button id="instTillbaka" class="stor">BACK</button>
+  </div>
+
+  <div id="reklam" class="overlay dold">
+    <p style="font-size:13px;opacity:0.6">ADVERTISEMENT</p>
+    <h2 id="reklamNed">3</h2>
+    <p style="font-size:12px;opacity:0.6">(Placeholder: real ads come in the app version)</p>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="karta.js"></script>
+  <script src="flykt.js"></script>
+  <script src="spel.js"></script>
+  <script>
+    // Offline-läge (PWA): sparar spelets filer i telefonen. Fungerar bara via https eller localhost.
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+
+    // Netlify lägger ibland in en egen logga/verktygsrad ("Powered by Netlify") som hamnar i vägen. Den tas bort här.
+    (() => {
+      const arNetlify = el => {
+        if (!(el instanceof Element) || el === document.body || el === document.documentElement) return false;
+        const t = (el.tagName + ' ' + el.id + ' ' + (typeof el.className === 'string' ? el.className : '')).toLowerCase();
+        const src = (el.getAttribute('src') || el.getAttribute('href') || '').toLowerCase();
+        return t.includes('netlify') || (el.tagName === 'IFRAME' && src.includes('netlify'))
+          || (el.tagName === 'A' && src.includes('netlify.com'));
+      };
+      const rensa = () => document.querySelectorAll('body *').forEach(el => { if (arNetlify(el)) el.remove(); });
+      rensa();
+      new MutationObserver(m => m.forEach(x => x.addedNodes.forEach(n => {
+        if (arNetlify(n)) n.remove(); else if (n.querySelectorAll) n.querySelectorAll('*').forEach(el => { if (arNetlify(el)) el.remove(); });
+      }))).observe(document.documentElement, { childList: true, subtree: true });
+    })();
+  </script>
+</body>
+</html>

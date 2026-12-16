@@ -1,0 +1,15 @@
+# Bara själva spelet laddas upp till GitHub (koden är publik).
+# Allt annat (CLAUDE.md, ATT-GORA.md, Referens, verktyg, gamla bilder) stannar på datorn.
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/manifest.json
+!/sw.js
+!/config.js
+!/karta.js
+!/flykt.js
+!/spel.js
+!/assets/
+/assets/*/
+/assets/README.md
