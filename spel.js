@@ -960,17 +960,17 @@
   }
   function visaEnergi() {
     laddaEnergi();
-    const t = C.energi.pa ? 'Energy: ' + energiNu() + '/' + C.energiMax : '';
-    document.querySelectorAll('.energiText').forEach(e => { e.textContent = t; });
-    // hur länge det är kvar till nästa energi
-    const n = $('energiNasta');
-    if (n && C.energi.pa && C.energi.minuterPer) {
-      if (energiNu() >= C.energiMax) n.textContent = '';
-      else {
-        const kvar = Math.max(0, Math.ceil((spar.energiTid + C.energi.minuterPer * 60000 - Date.now()) / 1000));
-        n.textContent = '+1 energy every ' + C.energi.minuterPer + ' min · next in ' + Math.floor(kvar / 60) + ':' + String(kvar % 60).padStart(2, '0');
-      }
+    // hur länge det är kvar till nästa energi (Dette: syns även i menyn, men bara när energin inte är full)
+    const laddar = C.energi.pa && C.energi.minuterPer && energiNu() < C.energiMax;
+    let klocka = '';
+    if (laddar) {
+      const kvar = Math.max(0, Math.ceil((spar.energiTid + C.energi.minuterPer * 60000 - Date.now()) / 1000));
+      klocka = Math.floor(kvar / 60) + ':' + String(kvar % 60).padStart(2, '0');
     }
+    const t = C.energi.pa ? 'Energy: ' + energiNu() + '/' + C.energiMax + (laddar ? ' (+1 in ' + klocka + ')' : '') : '';
+    document.querySelectorAll('.energiText').forEach(e => { e.textContent = t; });
+    const n = $('energiNasta');
+    if (n) n.textContent = laddar ? '+1 energy every ' + C.energi.minuterPer + ' min · next in ' + klocka : '';
   }
   // klockan tickar i menyerna
   setInterval(() => { if (lage !== 'spel' && lage !== 'karta' && lage !== 'exploderar') visaEnergi(); }, 1000);
@@ -2692,7 +2692,7 @@
       g.addColorStop(0, 'rgba(0,0,0,1)');
       for (let i = 0; i <= 10; i++) {
         const t = i / 10;                     // 0 = kärnans kant, 1 = yttersta skenet
-        g.addColorStop(k + (1 - k) * t, 'rgba(0,0,0,' + Math.pow(1 - t, 1.8).toFixed(3) + ')');
+        g.addColorStop(k + (1 - k) * t, 'rgba(0,0,0,' + Math.pow(1 - t, C.lampaToning ?? 1.8).toFixed(3) + ')');
       }
       mctx.fillStyle = g;
       mctx.fillRect(lx - ytter, ly - ytter, ytter * 2, ytter * 2);

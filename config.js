@@ -67,7 +67,9 @@ window.CONFIG = {
   },
 
   // Vad bytet är värt i mynt
-  varde: { grus: 1, bla: 4, gron: 7, lila: 11 },   // Dette, december 2026: lite mindre värda, förut 6 / 10 / 15
+  // Dette, december 2026: djupare kristaller ska löna sig mycket mer, så att man inte bara farmar blå i början
+  // (förut 4 / 7 / 11, och innan dess 6 / 10 / 15). Skillträdets priser höjdes samtidigt.
+  varde: { grus: 1, bla: 4, gron: 12, lila: 30 },
 
   // Chans per vägg-ruta (som gränsar till grottan) att bli ett slumpat kristallblock varje runda.
   // Blå högt upp, gröna i mitten, lila längst ner. 0 = bara kristallerna i kartan.
@@ -106,10 +108,13 @@ window.CONFIG = {
 
   // ---- Lampan (lyser upp mörka grottor, ska kunna uppgraderas) ----
   // Utanför lampan är det alltid helt svart nere i grottan.
-  lampa: 40,              // hur långt lampan lyser (pixlar). Uppgraderas i skillträdet.
-  lampaSken: 2.6,         // hur långt skenet tonar ut, gånger lampans storlek (ljuset når lampa × lampaSken pixlar)
+  // Dette, december 2026: mörkare nere i grottan så att det lockar mer att uppgradera lampan.
+  // Startlampan når ungefär 60 % så långt som förut, men fullt uppgraderad når den lika långt som förut.
+  lampa: 30,              // hur långt lampan lyser (pixlar). Uppgraderas i skillträdet. (förut 40)
+  lampaSken: 2.2,         // hur långt skenet tonar ut, gånger lampans storlek (ljuset når lampa × lampaSken pixlar) (förut 2.6)
   lampaKarna: 8,          // den lilla cirkeln mitt i som har fullt ljus (pixlar)
-  lampaKrymper: 0.5,      // hur mycket kortare lampan når på mörka ställen (biomernas 'morker' ovan). 0 = lika långt överallt.
+  lampaKrymper: 0.6,      // hur mycket kortare lampan når på mörka ställen (biomernas 'morker' ovan). 0 = lika långt överallt. (förut 0.5)
+  lampaToning: 2.2,       // hur snabbt skenet tonar bort mot kanten. Högre = mörkare i utkanten av ljuset. (förut 1.8)
 
   // Trappsteg i grottväggarna blir 45-gradersbackar (false = raka trappsteg som förut)
   // ---- Världskartan (knappen MAP, eller M på tangentbordet) ----
@@ -266,54 +271,54 @@ window.CONFIG = {
   uppgraderingar: [
     // Motor
     { id: 'motor',   namn: 'Thrusters',      text: 'Stronger engine',        stat: 'motorkraft',  kol: 0, rad: 0, kraver: null,
-      nivaer: [[25, 72], [110, 84], [260, 96], [600, 108], [1400, 120]] },
+      nivaer: [[25, 72], [110, 84], [360, 96], [1000, 108], [2950, 120]] },
     { id: 'fart',    namn: 'Top Speed',      text: 'Higher max speed',       stat: 'maxFart',     kol: 0, rad: 1, kraver: 'motor',
-      nivaer: [[80, 150], [220, 180], [550, 220]] },
+      nivaer: [[80, 150], [310, 180], [950, 220]] },
     { id: 'sving',   namn: 'Gyro',           text: 'Turn faster',            stat: 'svangfart',   kol: 0, rad: 2, kraver: 'fart',
-      nivaer: [[120, 3.0], [350, 3.4]] },
+      nivaer: [[120, 3.0], [490, 3.4]] },
     // Tank och last
     { id: 'tank',    namn: 'Fuel Tank',      text: 'More fuel',              stat: 'bransleMax',  kol: 1, rad: 0, kraver: null,
-      nivaer: [[18, 55], [80, 70], [190, 90], [450, 115], [1000, 140], [2200, 170]] },
+      nivaer: [[18, 55], [80, 70], [270, 90], [630, 115], [2100, 140], [4600, 170]] },
     { id: 'eko',     namn: 'Efficient Burn', text: 'Thrust uses less fuel',  stat: 'bransleGas',  kol: 1, rad: 1, kraver: 'tank',
-      nivaer: [[150, 0.8], [420, 0.7], [1100, 0.6]] },
+      nivaer: [[210, 0.8], [590, 0.7], [2300, 0.6]] },
     { id: 'lastrum', namn: 'Cargo Hold',     text: 'Carry more loot',        stat: 'lastrum',     kol: 1, rad: 2, kraver: 'tank',
-      nivaer: [[60, 18], [160, 24], [400, 32], [950, 44]] },
+      nivaer: [[60, 18], [220, 24], [680, 32], [1600, 44]] },
     { id: 'energi',  namn: 'Max Energy',     text: 'More runs before you need a refill', stat: 'energiMax', kol: 1, rad: 3, kraver: 'lastrum',
-      nivaer: [[100, 35], [250, 40], [600, 50], [1400, 60]] },
+      nivaer: [[100, 35], [350, 40], [1000, 50], [2950, 60]] },
     // Skrov
     { id: 'skrov',   namn: 'Hull Plating',   text: 'Cargo takes less damage', stat: 'lastSkadaKrock', kol: 2, rad: 0, kraver: null,
-      nivaer: [[30, 0.32], [140, 0.25], [380, 0.18]] },
+      nivaer: [[30, 0.32], [140, 0.25], [530, 0.18]] },
     { id: 'ben',     namn: 'Landing Gear',   text: 'Land harder safely',     stat: 'landningMaxFart', kol: 2, rad: 1, kraver: 'skrov',
-      nivaer: [[70, 42], [200, 50], [500, 60]] },
+      nivaer: [[70, 42], [280, 50], [850, 60]] },
     { id: 'tal',     namn: 'Crash Frame',    text: 'Survive harder hits',    stat: 'kraschFart',  kol: 2, rad: 2, kraver: 'ben',
-      nivaer: [[180, 105], [500, 120], [1200, 140]] },
+      nivaer: [[250, 105], [850, 120], [2500, 140]] },
     { id: 'varme',   namn: 'Heat Shield',    text: 'Lava burns less',        stat: 'lava.bransleSkada', kol: 2, rad: 3, kraver: 'tal',
-      nivaer: [[900, 4], [2400, 1]] },
+      nivaer: [[1500, 4], [5000, 1]] },
     // Gruvlaser
     { id: 'laser',   namn: 'Laser Power',    text: 'Mine faster',            stat: 'laserStyrka', kol: 3, rad: 0, kraver: null,
-      nivaer: [[25, 0.8], [130, 1.0], [320, 1.3], [800, 1.7], [1900, 2.2]] },
+      nivaer: [[25, 0.8], [130, 1.0], [450, 1.3], [1350, 1.7], [4000, 2.2]] },
     { id: 'magnet',  namn: 'Magnet',         text: 'Pull loot from further', stat: 'magnetRackvidd', kol: 3, rad: 1, kraver: 'laser',
-      nivaer: [[70, 30], [220, 42]] },
+      nivaer: [[70, 30], [310, 42]] },
     { id: 'rackvidd',namn: 'Laser Range',    text: 'Mine from further away', stat: 'laserRackvidd', kol: 3, rad: 2, kraver: 'laser',
-      nivaer: [[100, 40], [300, 52]] },
+      nivaer: [[100, 40], [420, 52]] },
     // Laser Mk II / III / IV: borrar igenom spärrarna X, Y och Q (nya biomer)
     { id: 'laser2',  namn: 'Laser Mk',       text: 'Drill through hard rock gates', stat: 'laserNiva', kol: 3, rad: 3, kraver: 'rackvidd',
-      nivaer: [[800, 2], [2200, 3], [3200, 4], [3500, 5]] },   // Dette, december 2026: kortare grind på slutet (förut 3600 och 4200 för Mk IV och V)
+      nivaer: [[800, 2], [4000, 3], [6500, 4], [8000, 5]] },   // Dette, december 2026: dyrare efter ombalanseringen med värdefullare kristaller (förut 800 / 2200 / 3200 / 3500)
     // Ljus
     { id: 'lampa',   namn: 'Lamp',           text: 'See further in the dark', stat: 'lampa',      kol: 4, rad: 0, kraver: null,
-      nivaer: [[18, 52], [100, 66], [280, 82], [700, 100]] },
+      nivaer: [[18, 40], [100, 54], [390, 72], [1200, 96]] },   // större steg än förut (52/66/82/100), så att varje köp märks
     { id: 'sken',    namn: 'Wide Beam',      text: 'Light fades out further', stat: 'lampaSken',  kol: 4, rad: 1, kraver: 'lampa',
-      nivaer: [[150, 3.2], [500, 3.9]] },
+      nivaer: [[210, 2.8], [850, 3.6]] },                      // förut 3.2 / 3.9
     // Vapen (nivå 1 = köp vapnet, nivå 2 och 3 gör det bättre)
     { id: 'puls',    namn: 'Pulse Gun',      text: 'Fast auto-gun',          stat: 'vapen.puls.niva',  kol: 5, rad: 0, kraver: null,
-      nivaer: [[60, 1], [250, 2], [700, 3]] },
+      nivaer: [[60, 1], [350, 2], [1200, 3]] },
     { id: 'kanon',   namn: 'Heavy Cannon',   text: 'Slow, hits very hard',   stat: 'vapen.kanon.niva', kol: 5, rad: 1, kraver: 'puls',
-      nivaer: [[400, 1], [1200, 2], [3000, 3]] },
+      nivaer: [[550, 1], [2500, 2], [6300, 3]] },
     { id: 'sprid',   namn: 'Spread Shot',    text: 'Fans out, hits several', stat: 'vapen.sprid.niva', kol: 5, rad: 2, kraver: 'puls',
-      nivaer: [[600, 1], [1600, 2], [3500, 3]] },
+      nivaer: [[1000, 1], [3400, 2], [7400, 3]] },
   ],
   // Sista rutan i trädet: ny raket till en ny planet (kommer senare)
-  nyRaket: { namn: 'Rocket Mk II', text: 'Fly to a new planet', pris: 4500, kraver: ['tal', 'laser2', 'kanon', 'eko', 'varme'] },
+  nyRaket: { namn: 'Rocket Mk II', text: 'Fly to a new planet', pris: 10000, kraver: ['tal', 'laser2', 'kanon', 'eko', 'varme'] },
 
   // ---- Uppdrag (quests) och diamanter ----
   // Man har 'aktiva' uppdrag samtidigt. De kommer i listans ordning. Ett uppdrag som inte går att klara än
