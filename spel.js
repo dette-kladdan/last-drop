@@ -3133,11 +3133,9 @@
   $('igenKnapp').addEventListener('click', () => { flykt = false; startRunda(); });  $('menyKnapp').addEventListener('click', visaMeny);
   $('tradKnapp').addEventListener('click', () => visaTrad('meny'));
   $('tradKnapp2').addEventListener('click', () => visaTrad('slut'));
-  $('tradTillbaka').addEventListener('click', stangTrad);
   $('tradTillbakaUppe').addEventListener('click', stangTrad);
   $('dtradKnapp').addEventListener('click', () => visaDtrad('meny'));
   $('dtradKnapp2').addEventListener('click', () => visaDtrad('slut'));
-  $('dtradTillbaka').addEventListener('click', stangDtrad);
   $('dtradTillbakaUppe').addEventListener('click', stangDtrad);
   $('nollstallKnapp').addEventListener('click', () => {
     if (!confirm('Start over from scratch? All coins, diamonds, upgrades, quests and drop zones will be lost.')) return;

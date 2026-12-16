@@ -102,6 +102,29 @@
     #meny button.stor { padding: 7px 30px; font-size: 18px; }
     #menyKnappar button { padding: 5px 4px; font-size: 13px; }
   }
+  /* Skärmen efter rundan: allt på en skärm (Dette). Liggande: resultatet till vänster, uppdragen till höger. */
+  #slut { padding: 10px; overflow: hidden; }
+  #slutRad { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 20px; width: 100%; max-height: 100%; }
+  #slutVanster { display: flex; flex-direction: column; align-items: center; min-width: 0; max-height: 100%; overflow-y: auto; }
+  #slut h2 { font-size: 28px; margin: 0 0 6px; }
+  #slut p { margin: 3px 0; }
+  #slut table { font-size: 13px; margin-bottom: 4px; }
+  #slut td { padding: 1px 10px; }
+  #slut tr.summa td { font-size: 15px; }
+  #slut button.stor { margin: 6px 0 2px; padding: 9px 26px; font-size: 19px; }
+  #slut #slutText button { margin: 4px 0; padding: 5px 10px; font-size: 13px; }
+  #slutKnappar { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  #slutKnappar button { margin: 0; padding: 6px 10px; font-size: 13px; }
+  #slut .uppdragLista { margin: 0; width: 300px; flex: 0 0 auto; font-size: 11px; }
+  @media (orientation: portrait) {
+    #slutRad { flex-direction: column; gap: 10px; }
+    #slut .uppdragLista { width: min(100%, 360px); }
+  }
+  @media (max-height: 420px) {
+    #slut h2 { font-size: 22px; margin-bottom: 2px; }
+    #slut table { font-size: 12px; }
+    #slut button.stor { padding: 6px 22px; font-size: 17px; }
+  }
   /* tangentbordshjälpen behövs inte i mobilen */
   @media (pointer: coarse), (max-height: 700px) { #meny .hjalp { display: none; } }
   #startRam { position: relative; }
@@ -262,19 +285,22 @@
     </p>
   </div>
 
+  <!-- Efter rundan: resultatet till vänster och uppdragen till höger (stående: under varandra), utan scroll -->
   <div id="slut" class="overlay dold">
-    <h2 id="slutRubrik"></h2>
-    <div id="slutText"></div>
-    <div>
-      <button id="igenKnapp" class="stor">ONE MORE RUN</button>
+    <div id="slutRad">
+      <div id="slutVanster">
+        <h2 id="slutRubrik"></h2>
+        <div id="slutText"></div>
+        <button id="igenKnapp" class="stor">ONE MORE RUN</button>
+        <p class="mynt energiText"></p>
+        <div id="slutKnappar">
+          <button id="tradKnapp2">UPGRADES</button>
+          <button id="dtradKnapp2" class="diamantKnapp">◆ DIAMONDS</button>
+          <button id="menyKnapp">START POINT</button>
+        </div>
+      </div>
+      <div class="uppdragLista"></div>
     </div>
-    <p class="mynt energiText"></p>
-    <div>
-      <button id="tradKnapp2">UPGRADES</button>
-      <button id="dtradKnapp2" class="diamantKnapp">◆ DIAMONDS</button>
-      <button id="menyKnapp">Choose starting point</button>
-    </div>
-    <div class="uppdragLista"></div>
   </div>
 
   <!-- Diamantträdet: permanenta små uppgraderingar som köps med diamanter från uppdrag -->
@@ -284,7 +310,6 @@
     <p class="diamant">◆ <span id="dtradDiamanter">0</span> diamonds</p>
     <p class="hjalp" style="margin-top:0 !important">Permanent upgrades that stay with you, even on the next planet.<br>Earn diamonds by completing quests.</p>
     <div id="dtradYta"></div>
-    <div><button id="dtradTillbaka" class="stor">BACK</button></div>
     <div id="testKnappar2"><button id="fuskDiamant">TEST: +10 diamonds</button></div>
   </div>
 
@@ -293,7 +318,6 @@
     <h2>UPGRADES</h2>
     <p class="mynt">Coins: <span id="tradMynt">0</span></p>
     <div id="tradYta"></div>
-    <div><button id="tradTillbaka" class="stor">BACK</button></div>
     <div id="testKnappar">
       <button id="fuskKnapp">TEST: +1000 coins</button>
       <button id="fuskEnergi">TEST: Fill energy</button>
