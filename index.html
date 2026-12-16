@@ -346,6 +346,7 @@
       <p class="hjalp" style="margin-top:4px !important">Developer mode shows your position, FPS and the test buttons.<br>Tap the map to see the position of any spot.</p>
     </div>
     <button id="instTillbaka" class="stor">BACK</button>
+    <p id="versionText" style="font-size:11px;color:#6a6080;margin-top:10px"></p>
   </div>
 
   <div id="reklam" class="overlay dold">
@@ -354,6 +355,7 @@
     <p style="font-size:12px;opacity:0.6">(Placeholder: real ads come in the app version)</p>
   </div>
 
+  <script src="version.js"></script>
   <script src="config.js"></script>
   <script src="karta.js"></script>
   <script src="flykt.js"></script>
@@ -361,7 +363,9 @@
   <script>
     // Offline-läge (PWA): sparar spelets filer i telefonen. Fungerar bara via https eller localhost.
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+    // Versionen (skrivs av publicera.ps1) syns längst ner i SETTINGS, så man ser om uppdateringen kommit fram
+    document.getElementById('versionText').textContent = 'Version ' + (window.VERSION || 'local');
 
     // Netlify lägger ibland in en egen logga/verktygsrad ("Powered by Netlify") som hamnar i vägen. Den tas bort här.
     (() => {

@@ -5,9 +5,10 @@
 //  utan nät används den sparade kopian.
 //  Lägger du till en ny bild eller fil: skriv in den i FILER nedan.
 // =============================================================
+const VERSION = '2026-12-16 22:15';   // skrivs av publicera.ps1, så att telefonen märker att det finns en ny version
 const CACHE = 'lastdrop';
 const FILER = [
-  './', 'index.html', 'manifest.json', 'config.js', 'karta.js', 'flykt.js', 'spel.js',
+  './', 'index.html', 'manifest.json', 'version.js', 'config.js', 'karta.js', 'flykt.js', 'spel.js',
   ...['bat', 'bin', 'block', 'boss', 'cave_bg', 'cave_bg_is', 'cave_bg_lava', 'cave_bg_morker', 'chest',
     'crystal_blue', 'crystal_green', 'crystal_purple', 'drone', 'flame', 'gravel', 'lava', 'meteor',
     'ore_blue', 'ore_green', 'ore_purple', 'pad_base', 'pad_drop', 'rock_core', 'rock_deep', 'rock_hard',
@@ -26,10 +27,13 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  const egen = new URL(e.request.url).origin === location.origin;
+  // Egna filer: fråga alltid servern om det finns en nyare version (GitHub och telefonen sparar annars
+  // filerna i 10 minuter, så uppdateringar kom inte fram, Dette december 2026)
   e.respondWith(
-    fetch(e.request)
+    (egen ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request))
       .then(svar => {
-        if (svar.ok && new URL(e.request.url).origin === location.origin) {
+        if (svar.ok && egen) {
           const kopia = svar.clone();
           caches.open(CACHE).then(c => c.put(e.request, kopia));
         }
