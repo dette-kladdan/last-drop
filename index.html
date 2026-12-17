@@ -159,9 +159,20 @@
   #kartKnapp { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 4; font: inherit; font-size: 13px;
     color: #e8e8f0; background: rgba(26,20,35,0.6); border: 2px solid rgba(232,232,240,0.6); padding: 6px 12px; cursor: pointer; }
   #kartKnapp.dold { display: none; }
-  #karta { background: rgba(8,6,14,0.96); flex-direction: row; gap: 18px; flex-wrap: wrap; }
-  #karta .mynt { width: 100%; }
-  #kartScroll { max-height: 72vh; overflow-y: auto; border: 2px solid #5a5070; }
+  /* Pausmenyn: allt på en skärm (Dette). Liggande: kartan till vänster, knappar och uppdrag till höger. */
+  #karta { background: rgba(8,6,14,0.96); padding: 10px; overflow: hidden; }
+  #kartRad { display: flex; flex-direction: row; align-items: stretch; justify-content: center; gap: 16px; flex: 1 1 auto; min-height: 0; width: 100%; }
+  #kartSida { display: flex; flex-direction: column; align-items: center; justify-content: safe center; flex: 0 1 auto; min-height: 0; overflow-y: auto; width: min(100%, 360px); }
+  #kartKnappar { display: flex; gap: 6px; justify-content: center; }
+  #kartKnappar button { margin: 0; }
+  #karta .kartTeckn { font-size: 11px; color: #a098c0; margin: 6px 0 0; }
+  #karta .uppdragLista { margin-top: 8px; width: 100%; font-size: 11px; }
+  #kartScroll { flex: 0 0 auto; max-height: 100%; overflow-y: auto; overflow-x: hidden; border: 2px solid #5a5070; align-self: center; }
+  @media (orientation: portrait) {
+    #kartRad { flex-direction: column; align-items: center; gap: 8px; }
+    #kartScroll { flex: 1 1 auto; min-height: 120px; }
+    #kartSida { flex: 0 0 auto; overflow: visible; }
+  }
   #kartRam { position: relative; }
   #kartBild { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
   #kartPrick { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; background: #ff4040; border: 1px solid #fff; border-radius: 50%; animation: varnBlink 0.6s steps(2, jump-none) infinite; }
@@ -247,17 +258,25 @@
   <button id="kartKnapp" class="dold" title="Pause / map">MAP</button>
 
   <div id="karta" class="overlay dold">
-    <p class="mynt" style="margin:0 0 6px">PAUSED · <span id="kartDjup"></span></p>
-    <div id="kartScroll">
-      <div id="kartRam">
-        <canvas id="kartBild"></canvas>
-        <div id="kartPrick"></div>
+    <!-- Allt på en skärm (Dette, december 2026): kartan till vänster, resten till höger, som startmenyn -->
+    <div id="kartRad">
+      <div id="kartScroll">
+        <div id="kartRam">
+          <canvas id="kartBild"></canvas>
+          <div id="kartPrick"></div>
+        </div>
+      </div>
+      <div id="kartSida">
+        <p class="mynt" style="margin:0 0 6px">PAUSED · <span id="kartDjup"></span></p>
+        <p id="kartDev" class="dold"></p>
+        <div id="kartKnappar">
+          <button id="kartStang" class="stor">RESUME</button>
+          <button id="kartInst">SETTINGS</button>
+        </div>
+        <p class="kartTeckn"><span style="color:#ff3c8c">■</span> gate: needs a better Laser Mk</p>
+        <div class="uppdragLista"></div>
       </div>
     </div>
-    <p id="kartDev" class="dold"></p>
-    <button id="kartStang" class="stor">RESUME</button>
-    <button id="kartInst">SETTINGS</button>
-    <div class="uppdragLista"></div>
   </div>
 
   <div id="toast"></div>
@@ -399,6 +418,7 @@
     function anpassaAlla() {
       anpassaHojd(document.getElementById('meny'), document.getElementById('menySida'), document.getElementById('menyRad'));
       anpassaHojd(document.getElementById('slut'), document.getElementById('slutRad'), document.getElementById('slut'));
+      anpassaHojd(document.getElementById('karta'), document.getElementById('kartSida'), document.getElementById('kartRad'));
     }
     setInterval(anpassaAlla, 500);
     addEventListener('resize', anpassaAlla);

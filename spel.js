@@ -1126,6 +1126,8 @@
       else if (c === 'L') f = '#e8601c';
       else if (c === 'B') f = '#f8d848';
       else if (c === 'D') f = spar.zoner.includes(zoner.find(z => z.y === ty && tx >= z.x0 && tx <= z.x1)?.id) ? '#58f070' : '#3a8a48';
+      // Spärrarna syns tydligt (Dette, 17 december 2026): starkt rosa när lasern är för svag, svagt lila när man kan borra igenom
+      else if (C.stenar[c] && 'XYQK'.includes(c)) f = C.stenar[c].laser > C.laserNiva ? '#ff3c8c' : '#7a5a8a';
       else if (FAST.has(c)) f = ty < ytRad + 1 ? '#6a5a50' : '#5a4a4c';
       else f = KARTFARG[Math.min(3, biomVid(tx, ty))];
       g.fillStyle = f; g.fillRect(tx, ty, 1, 1);
@@ -1201,7 +1203,7 @@
     $('reklam').classList.remove('dold');
     const klocka = setInterval(() => {
       kvar--; $('reklamNed').textContent = kvar;
-      if (kvar <= 0) { clearInterval(klocka); $('reklam').classList.add('dold'); belonning(); }
+      if (kvar <= 0) { clearInterval(klocka); $('reklam').classList.add('dold'); spar.reklamer = (spar.reklamer || 0) + 1; spara(); belonning(); }   // reklamer räknas för developer mode
     }, 1000);
   }
   $('energiReklam').addEventListener('click', () => visaReklam(() => {
@@ -1923,7 +1925,7 @@
           if (Math.random() < dt * 25) partiklar.push({ x: h.x + slump(-6, 6), y: h.y - 6, vx: slump(-8, 8), vy: slump(10, 40), liv: slump(0.3, 0.6), farg: Math.random() < 0.5 ? '#6a5a50' : '#8a7868', s: 1 });
           h.t -= dt; if (h.t <= 0) h.lage = 'faller';
         } else if (h.lage === 'faller') {
-          h.vy = Math.min(C.rasSten.maxFart, h.vy + 420 * dt); h.y += h.vy * dt;
+          h.vy = Math.min(C.rasSten.maxFart, h.vy + (C.rasSten.acc || 420) * dt); h.y += h.vy * dt;
           if (aktiv && Math.hypot(skepp.x - h.x, skepp.y - h.y) < 11) {
             skadaSkepp(C.rasSten.bransleSkada, C.rasSten.lastSkada, h.x, h.y - 10);
             krossa(h);
@@ -2489,7 +2491,9 @@
     if (!m) return;
     const cw = canvas.width, R = m.radie, P = 2;   // P = pixelstorlek
     const cx = Math.round((kamera.x + cw * m.x - kamera.x * m.parallax) / P) * P;
-    const cy = Math.round((m.y * T - (kamera.y - m.y * T) * m.parallax * 0.5) / P) * P;
+    // Månen sitter nästan fast på skärmen (Dette, december 2026): skarmY = höjden på skärmen (0 = överst),
+    // och den glider bara lite (parallax) när kameran rör sig upp och ner. Marken skymmer den när man åker ner.
+    const cy = Math.round((kamera.y + canvas.height * m.skarmY + (ytRad * T - kamera.y - canvas.height * 0.6) * m.parallax) / P) * P;
     if (cy - R * 2 > markY || cx + R * 3 < kamera.x || cx - R * 3 > kamera.x + cw) return;
     // svagt sken runt månen
     const g = ctx.createRadialGradient(cx, cy, R * 0.8, cx, cy, R * 3);
@@ -2790,10 +2794,10 @@
         }
       }
     }
-    // fiendernas skott lyser (Dette: så att man ser dem i mörkret)
+    // alla skott lyser med ett färgat sken (Dette: så att man ser dem i mörkret). Skeppets skott har större sken.
     for (const s of skott) {
-      if (s.fran === 'skepp') continue;
-      const [r, g, b] = hexRgb(s.farg && s.farg.length === 7 ? s.farg : '#ff7a30'), rad = C.skottSken || 9;
+      const egen = s.fran === 'skepp';
+      const [r, g, b] = hexRgb(s.farg && s.farg.length === 7 ? s.farg : (egen ? '#80f0ff' : '#ff7a30')), rad = egen ? (C.skeppSkottSken || 22) * 0.6 : (C.skottSken || 9);
       const grad = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, rad);
       grad.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.55)');
       grad.addColorStop(0.4, 'rgba(' + r + ',' + g + ',' + b + ',0.2)');
@@ -2804,6 +2808,13 @@
     }
     ctx.restore();
     ritaLuft(true);
+  }
+  // En liten röd pil som pekar nedåt (varning för fallande taggar)
+  function ritaVarningsPil(x, y) {
+    x = Math.round(x); y = Math.round(y);
+    ctx.fillStyle = '#ff3030';
+    ctx.fillRect(x - 1, y - 6, 2, 5);
+    for (let i = 0; i < 4; i++) ctx.fillRect(x - 4 + i, y - 1 + i, 8 - i * 2, 1);
   }
   // Skylten mitt på skärmen när man kommer till ett nytt biom
   function ritaSkylt() {
@@ -3030,7 +3041,11 @@
       if (h.el) ljushal(h.x + h.w / 2 - kx, h.y + h.h / 2 - ky, 22, 0.35 + 0.25 * Math.random());
       if ((h.typ === 'blink' && h.pa) || h.typ === 'svep' || h.typ === 'snurr') ljushal((h.x0 + h.x1) / 2 - kx, (h.y0 + h.y1) / 2 - ky, 24, 0.5);
     }
-    for (const s of skott) ljushal(s.x - kx, s.y - ky, s.fran === 'skepp' ? 8 : (C.skottSken || 9) * 0.7, 0.55);
+    // skeppets skott lyser upp omgivningen (Dette, 17 december 2026): skeppSkottSken i config.js
+    for (const s of skott) ljushal(s.x - kx, s.y - ky, s.fran === 'skepp' ? (C.skeppSkottSken || 22) : (C.skottSken || 9) * 0.7, s.fran === 'skepp' ? 0.75 : 0.55);
+    // fladdermössen lyser svagt så att man ser dem komma (Dette, 17 december 2026): fladdermus.sken i config.js
+    for (const f of fiender) if (f.typ === 'flad' && !f.dod) ljushal(f.x - kx, f.y - ky, C.fladdermus.sken || 14, f.lage === 'sover' ? 0.3 : 0.55);
+    for (const h of faror) if (h.typ === 'ras' && h.lage !== 'hanger') ljushal(h.x - kx, h.y + 10 - ky, 16, 0.6);   // varningspilen syns i mörkret
     for (const z of zoner) ljushal(z.cx - kx, z.topp - ky, 26, 0.6);   // drop zones har lampor
     for (const g of korgar) ljushal(g.tx * T + 8 - kx, g.ty * T + 6 - ky, 20, 0.7);   // lådorna lyser också
     ctx.save();
@@ -3147,6 +3162,8 @@
           ctx.restore();
         }
         rita('stalactite', h.x - 8 + sk, h.y - 8);
+        // Röd blinkande varningspil under taggen när den lossnar och faller (Dette, 17 december 2026)
+        if (h.lage !== 'hanger' && Math.floor(tid * 8) % 2 === 0) ritaVarningsPil(h.x, h.y + 14);
       } else if (h.typ === 'block') {
         for (let x = 0; x < h.w; x += T) rita('block', h.x + x, h.y);
         if (h.el) ritaElBlock(h);
@@ -3199,6 +3216,12 @@
       if (f.typ === 'flad') {
         const ruta_ = f.lage === 'sover' ? 1 : Math.floor(f.t * 10) % 2;
         ritaRuta('bat', ruta_, f.x - 8, f.y - 8);
+        // Röda glödande ögon så att fladdermusen syns bättre i mörkret (Dette, 17 december 2026)
+        if (f.lage !== 'sover') {
+          ctx.fillStyle = '#ff4060';
+          ctx.fillRect(Math.round(f.x - 2), Math.round(f.y - 2), 1, 1);
+          ctx.fillRect(Math.round(f.x + 1), Math.round(f.y - 2), 1, 1);
+        }
       } else if (f.typ === 'dron') {
         ritaRuta('drone', Math.floor(f.t * 8) % 2, f.x - 8, f.y - 8);
       } else {
@@ -3417,7 +3440,7 @@
   function speltidText() {
     const s = Math.floor(spar.speltid || 0);
     const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sek = s % 60;
-    return `played ${h}:${String(m).padStart(2, '0')}:${String(sek).padStart(2, '0')}`;
+    return `played ${h}:${String(m).padStart(2, '0')}:${String(sek).padStart(2, '0')} · ads ${spar.reklamer || 0}`;
   }
   function loop(nu) {
     const dt = Math.min(0.05, (nu - forra) / 1000);
@@ -3474,7 +3497,7 @@
     // Börja om från början (Dette): alla uppgraderingar, mynt, diamanter och uppdrag försvinner.
     // Drop zones, kartan och hålen i spärrarna finns kvar (de nollställs med "Reset all progress").
     delete spar.raket; delete spar.flyktKlar;
-    spar.pengar = 0; spar.nivaer = {}; spar.speltid = 0;   // speltimern börjar om också
+    spar.pengar = 0; spar.nivaer = {}; spar.speltid = 0; spar.reklamer = 0;   // speltimern och reklamräknaren börjar om också
     spar.diamanter = 0; spar.dNivaer = {}; spar.uppdrag = nyUppdragSpar();
     spara();
     tillampaUppgraderingar(); fyllUppdrag(false); visaTrad();

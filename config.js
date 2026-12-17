@@ -43,7 +43,7 @@ window.CONFIG = {
   lastrum: 12,            // hur många bitar (grus/kristaller) som får plats (Dette, december 2026: mer plats, förut 8)
 
   // ---- Gruvlaser ----
-  laserNiva: 1,           // sätt till 2 för att kunna hacka superhård sten (X)
+  laserNiva: 1,           // startlasern (Mk I) klarar spärren X, Mk II klarar Y osv.
   laserStyrka: 0.6,       // skada per sekund
   laserRackvidd: 30,      // hur långt bort lasern når (pixlar)
   magnetRackvidd: 20,     // hur nära byte måste vara för att sugas in
@@ -57,10 +57,10 @@ window.CONFIG = {
     g: { namn: 'Grönt kristallblock',  liv: 7,   laser: 1, grus: 0, bla: 0,   gron: 2.5, lila: 0 },
     p: { namn: 'Lila kristallblock',   liv: 9,   laser: 1, grus: 0, bla: 0,   gron: 0,   lila: 2.5 },
     // Spärrarna mellan biomerna. Man behöver bara borra ett hål (3 rutor) för att komma förbi.
-    X: { namn: 'Superhård sten',       liv: 12,  laser: 2, grus: 3, bla: 0,   gron: 0,   lila: 0 },   // mellan Stone och Ice
-    Y: { namn: 'Isberg',               liv: 16,  laser: 3, grus: 4, bla: 0,   gron: 0,   lila: 0 },   // mellan Ice och The Dark
-    Q: { namn: 'Magmasten',            liv: 20,  laser: 4, grus: 5, bla: 0,   gron: 0,   lila: 0 },   // mellan The Dark och Lava
-    K: { namn: 'Kärnsten',             liv: 18,  laser: 5, grus: 6, bla: 0,   gron: 0,   lila: 0 },   // spärren ner till The Core
+    X: { namn: 'Superhård sten',       liv: 12,  laser: 1, grus: 3, bla: 0,   gron: 0,   lila: 0 },   // mellan Stone och Ice
+    Y: { namn: 'Isberg',               liv: 16,  laser: 2, grus: 4, bla: 0,   gron: 0,   lila: 0 },   // mellan Ice och The Dark
+    Q: { namn: 'Magmasten',            liv: 20,  laser: 3, grus: 5, bla: 0,   gron: 0,   lila: 0 },   // mellan The Dark och Lava
+    K: { namn: 'Kärnsten',             liv: 18,  laser: 4, grus: 6, bla: 0,   gron: 0,   lila: 0 },   // spärren ner till The Core
     // Används inte i kartan just nu, men finns kvar om du vill ha dem:
     r: { namn: 'Jord',                 liv: 0.5, laser: 1, grus: 1, bla: 0,   gron: 0,   lila: 0 },
     R: { namn: 'Sten',                 liv: 1.2, laser: 1, grus: 2, bla: 0,   gron: 0,   lila: 0 },
@@ -208,7 +208,8 @@ window.CONFIG = {
   oppningFade: 3,
   ytMorkerFade: 2,       // hur många rutor under markytan det tar innan grottan är helt svart, sedd från ytan (Dette)
   // Månen på himlen vid ytan: x = andel av skärmbredden, y = rad, radie i pixlar, parallax = hur mycket den släpar efter, sken = glöd
-  mane: { x: 0.74, y: 2.6, radie: 14, parallax: 0.06, sken: 0.18 },
+  // skarmY = hur högt på skärmen månen sitter (0 = överst). parallax = hur mycket den glider när kameran rör sig (0 = står helt still)
+  mane: { x: 0.74, skarmY: 0.16, radie: 14, parallax: 0.03, sken: 0.18 },
 
   // Mönster i grottbakgrunden, så att man ser att man rör sig fast det är mörkt (0 = inget, 1 = överallt)
   bakgrund: {
@@ -240,12 +241,15 @@ window.CONFIG = {
 
   // ---- Fiender ----
   // Fiender dör bara av vapen, aldrig av krockar. byte = hur många kristaller de släpper.
-  fladdermus: { liv: 3, fart: 38, vaknaAvstand: 90, bransleSkada: 4, lastSkada: 8, byte: 0.5 },
+  // Dette, 17 december 2026: långsammare, tåligare och mer byte (förut liv 3, fart 38, byte 0.5). sken = ljuset runt dem i pixlar.
+  fladdermus: { liv: 8, fart: 26, vaknaAvstand: 90, bransleSkada: 4, lastSkada: 8, byte: 2, sken: 14 },
   // skottFart sänkt (Dette: skotten var svåra att undvika). Torn 75 -> 50, drönare 90 -> 60.
   torn:       { liv: 6, skjutAvstand: 120, intervall: 2.2, skottFart: 50, bransleSkada: 5, lastSkada: 10, byte: 2 },
   dronare:    { liv: 5, fart: 50, vaknaAvstand: 110, avstand: 60, skjutAvstand: 110, intervall: 1.8, skottFart: 60, bransleSkada: 5, lastSkada: 10, byte: 2 },
   // Fiendeskotten lyser i mörkret (Dette). skottSken = hur stort skenet runt varje skott är i pixlar.
   skottSken: 9,
+  // Skeppets egna skott lyser upp omgivningen (Dette, december 2026). Hur stort ljuset runt varje skott är i pixlar.
+  skeppSkottSken: 22,
 
   // Hur tuffa fienderna är i varje biom (samma ordning som biomer ovan), gånger värdena ovan.
   // tornSkott = hur många skott tornen skjuter åt gången. filter = färg på fienden.
@@ -260,7 +264,8 @@ window.CONFIG = {
   // ---- Hinder ----
   // avstand: hur långt under taggen (rutor) raketen ska vara för att den ska lossna (förut cirka 10,6)
   // varning: hur länge den darrar och rasar grus innan den släpper (sekunder), maxFart: högsta fallfart (förut obegränsad)
-  rasSten:     { bransleSkada: 6, lastSkada: 12, avstand: 7, varning: 0.55, maxFart: 200 },
+  // acc: hur fort den ökar farten. Dette, 17 december 2026: långsammare (förut varning 0.55, maxFart 200, acc 420) och en röd blinkande pil
+  rasSten:     { bransleSkada: 6, lastSkada: 12, avstand: 7, varning: 0.8, maxFart: 120, acc: 260 },
   laserBlink:  { pa: 1.6, av: 1.6, bransleSkada: 5, lastSkada: 10 },
   laserSvep:   { fart: 28, bransleSkada: 5, lastSkada: 10 },
   // Roterande laser (U i kartan): fart = varv-hastighet (radianer per sekund, 6.3 = ett varv), langd = strålens längd åt varje håll i pixlar
@@ -331,9 +336,9 @@ window.CONFIG = {
       nivaer: [[70, 30], [310, 42]] },
     { id: 'rackvidd',namn: 'Laser Range',    text: 'Mine from further away', stat: 'laserRackvidd', kol: 3, rad: 2, kraver: 'laser',
       nivaer: [[100, 40], [420, 52]] },
-    // Laser Mk II / III / IV: borrar igenom spärrarna X, Y och Q (nya biomer)
+    // Laser Mk II / III / IV: borrar igenom spärrarna Y, Q och K. X går med startlasern (Dette, 17 december 2026: alla krav en nivå lägre, Mk V togs bort)
     { id: 'laser2',  namn: 'Laser Mk',       text: 'Drill through hard rock gates', stat: 'laserNiva', kol: 3, rad: 3, kraver: 'rackvidd',
-      nivaer: [[650, 2], [2250, 3], [3500, 4], [4250, 5]] },   // Dette, december 2026: allt över 500 mynt i trädet kostar hälften så mycket över 500 (förut 800 / 4000 / 6500 / 8000)
+      nivaer: [[650, 2], [2250, 3], [3500, 4]] },   // Dette, december 2026: allt över 500 mynt i trädet kostar hälften så mycket över 500 (förut 800 / 4000 / 6500 / 8000)
     // Ljus
     { id: 'lampa',   namn: 'Lamp',           text: 'See further in the dark', stat: 'lampa',      kol: 4, rad: 0, kraver: null,
       nivaer: [[18, 40], [100, 54], [390, 72], [850, 96]] },   // större steg än förut (52/66/82/100), så att varje köp märks
@@ -377,21 +382,21 @@ window.CONFIG = {
       { id: 'u7',  typ: 'doda',  sort: 'flad', antal: 3,   diamant: 5,  kraver: { vapen: true } },
       { id: 'u8',  typ: 'lever', sort: 'gron', antal: 15,  diamant: 6 },
       { id: 'u9',  typ: 'hacka',              antal: 40,  diamant: 8 },
-      { id: 'u10', typ: 'djup',               antal: 65,  diamant: 7,  kraver: { laser: 2 } },
+      { id: 'u10', typ: 'djup',               antal: 65,  diamant: 7,  kraver: { laser: 1 } },
       { id: 'u11', typ: 'doda',  sort: 'torn', antal: 5,   diamant: 7,  kraver: { vapen: true } },
       { id: 'u12', typ: 'kista',              antal: 5,   diamant: 9 },
       { id: 'u13', typ: 'lever', sort: 'alla', antal: 150, diamant: 14 },
       { id: 'u14', typ: 'lever', sort: 'gron', antal: 50,  diamant: 10 },
       { id: 'u15', typ: 'doda',  sort: 'alla', antal: 25,  diamant: 10, kraver: { vapen: true } },
-      { id: 'u16', typ: 'djup',               antal: 90,  diamant: 10, kraver: { laser: 3 } },
-      { id: 'u17', typ: 'lever', sort: 'lila', antal: 20,  diamant: 12, kraver: { laser: 3 } },
-      { id: 'u18', typ: 'doda',  sort: 'dron', antal: 8,   diamant: 12, kraver: { vapen: true, laser: 3 } },
+      { id: 'u16', typ: 'djup',               antal: 90,  diamant: 10, kraver: { laser: 2 } },
+      { id: 'u17', typ: 'lever', sort: 'lila', antal: 20,  diamant: 12, kraver: { laser: 2 } },
+      { id: 'u18', typ: 'doda',  sort: 'dron', antal: 8,   diamant: 12, kraver: { vapen: true, laser: 2 } },
       { id: 'u19', typ: 'kista',              antal: 15,  diamant: 14 },
-      { id: 'u20', typ: 'djup',               antal: 110, diamant: 14, kraver: { laser: 4 } },
-      { id: 'u21', typ: 'lever', sort: 'lila', antal: 100, diamant: 22, kraver: { laser: 3 } },
+      { id: 'u20', typ: 'djup',               antal: 110, diamant: 14, kraver: { laser: 3 } },
+      { id: 'u21', typ: 'lever', sort: 'lila', antal: 100, diamant: 22, kraver: { laser: 2 } },
       { id: 'u22', typ: 'hacka',              antal: 300, diamant: 22 },
       { id: 'u23', typ: 'doda',  sort: 'alla', antal: 100, diamant: 24, kraver: { vapen: true } },
-      { id: 'u24', typ: 'djup',               antal: 155, diamant: 25, kraver: { laser: 5 } },
+      { id: 'u24', typ: 'djup',               antal: 155, diamant: 25, kraver: { laser: 4 } },
       { id: 'u25', typ: 'lever', sort: 'alla', antal: 1000, diamant: 40 },
     ],
   },
