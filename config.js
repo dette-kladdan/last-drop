@@ -61,10 +61,10 @@ window.CONFIG = {
     p: { namn: 'Lila kristallblock',   liv: 9,   laser: 1, grus: 0, bla: 0,   gron: 0,   lila: 2.5 },
     // Spärrarna mellan biomerna. Man behöver bara borra ett hål (3 rutor) för att komma förbi.
     // De släpper kristaller per ruta, mer värt ju djupare (Dette, 17 december 2026)
-    X: { namn: 'Superhård sten',       liv: 12,  laser: 1, grus: 3, bla: 2,   gron: 0,   lila: 0 },   // mellan Stone och Ice
-    Y: { namn: 'Isberg',               liv: 16,  laser: 2, grus: 4, bla: 0,   gron: 1,   lila: 0 },   // mellan Ice och The Dark
-    Q: { namn: 'Magmasten',            liv: 20,  laser: 3, grus: 5, bla: 0,   gron: 0,   lila: 1 },   // mellan The Dark och Lava
-    K: { namn: 'Kärnsten',             liv: 18,  laser: 4, grus: 6, bla: 0,   gron: 0,   lila: 1.5 },   // spärren ner till The Core
+    X: { namn: 'Superhård sten',       liv: 6,   laser: 1, grus: 3, bla: 2,   gron: 0,   lila: 0 },   // mellan Stone och Ice
+    Y: { namn: 'Isberg',               liv: 8,   laser: 2, grus: 4, bla: 0,   gron: 1,   lila: 0 },   // mellan Ice och The Dark
+    Q: { namn: 'Magmasten',            liv: 10,  laser: 3, grus: 5, bla: 0,   gron: 0,   lila: 1 },   // mellan The Dark och Lava
+    K: { namn: 'Kärnsten',             liv: 9,   laser: 4, grus: 6, bla: 0,   gron: 0,   lila: 1.5 },   // spärren ner till The Core
     // Används inte i kartan just nu, men finns kvar om du vill ha dem:
     r: { namn: 'Jord',                 liv: 0.5, laser: 1, grus: 1, bla: 0,   gron: 0,   lila: 0 },
     R: { namn: 'Sten',                 liv: 1.2, laser: 1, grus: 2, bla: 0,   gron: 0,   lila: 0 },
@@ -288,7 +288,7 @@ window.CONFIG = {
   // ligger den på sin plats igen nästa runda. Lämnade kistor sparas i spar.kistorTagna och kommer aldrig tillbaka.
   // fasta: [X, Y, mynt] i rutor (samma X/Y som i developer mode). Kistan ställs på golvet under rutan.
   // Värdet ökar med djupet och med vilken laser som krävs för att komma dit. Det syns först när kistan lämnas.
-  // OBS: sista kistuppdraget i uppdrag.lista ska vara lika många som det finns kistor här.
+  // OBS: sista kistuppdraget (u27) ska vara lika många som det finns kistor här. Nya kistor läggs sist i listan.
   kista: {
     fasta: [
       [45, 20, 50],    // första kistan (Dette)
@@ -310,6 +310,7 @@ window.CONFIG = {
       [37, 173, 800],  // The Core
       [12, 189, 1000], // The Core, långt in
       [55, 192, 1000], // The Core, längst ner
+      [40, 37, 100],   // Stone, en bit in åt höger (kista 20, läggs sist så att sparade kistnummer stämmer)
     ],
     varde: [30, 70, 140, 250],  // bara för testkistor (LD.kista): mynt per biom i snitt
     slump: [0.5, 1.8],    // värdet slumpas mellan halva och 1,8 gånger snittet. Man ser det först när kistan lämnas (Dette)
@@ -414,19 +415,21 @@ window.CONFIG = {
       { id: 'u9',  typ: 'hacka',              antal: 40,  diamant: 8 },
       { id: 'u10', typ: 'djup',               antal: 65,  diamant: 7,  kraver: { laser: 1 } },
       { id: 'u11', typ: 'doda',  sort: 'torn', antal: 5,   diamant: 7,  kraver: { vapen: true } },
-      { id: 'u12', typ: 'kista',              antal: 6,   diamant: 9 },
+      { id: 'u12', typ: 'kista',              antal: 5,   diamant: 9 },
       { id: 'u13', typ: 'lever', sort: 'alla', antal: 150, diamant: 14 },
       { id: 'u14', typ: 'lever', sort: 'gron', antal: 50,  diamant: 10 },
       { id: 'u15', typ: 'doda',  sort: 'alla', antal: 25,  diamant: 10, kraver: { vapen: true } },
       { id: 'u16', typ: 'djup',               antal: 90,  diamant: 10, kraver: { laser: 2 } },
+      { id: 'u26', typ: 'kista',              antal: 10,  diamant: 11 },
       { id: 'u17', typ: 'lever', sort: 'lila', antal: 20,  diamant: 12, kraver: { laser: 2 } },
       { id: 'u18', typ: 'doda',  sort: 'dron', antal: 8,   diamant: 12, kraver: { vapen: true, laser: 2 } },
-      { id: 'u19', typ: 'kista',              antal: 19,  diamant: 14 },
+      { id: 'u19', typ: 'kista',              antal: 15,  diamant: 14 },
       { id: 'u20', typ: 'djup',               antal: 110, diamant: 14, kraver: { laser: 3 } },
       { id: 'u21', typ: 'lever', sort: 'lila', antal: 100, diamant: 22, kraver: { laser: 2 } },
       { id: 'u22', typ: 'hacka',              antal: 300, diamant: 22 },
       { id: 'u23', typ: 'doda',  sort: 'alla', antal: 100, diamant: 24, kraver: { vapen: true } },
       { id: 'u24', typ: 'djup',               antal: 155, diamant: 25, kraver: { laser: 4 } },
+      { id: 'u27', typ: 'kista',              antal: 20,  diamant: 18 },   // alla kistor (kista.fasta)
       { id: 'u25', typ: 'lever', sort: 'alla', antal: 1000, diamant: 40 },
     ],
   },

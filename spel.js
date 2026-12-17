@@ -125,6 +125,8 @@
       if (s.klara.includes(u.id) || s.aktiva.some(a => a.id === u.id) || !uppdragOppet(u)) continue;
       s.aktiva.push({ id: u.id, klar: false });
     }
+    // kistorna är fasta, så ett nytt kistuppdrag börjar på antalet kistor man redan har tagit
+    if (spar.kistorTagna && spar.kistorTagna.length) uppdragFram('kista', null, spar.kistorTagna.length, true);
     spara();
   }
   // Något hände som kan räknas till ett uppdrag. max = värdet är ett djup (det största räknas), annars läggs n till.
@@ -1369,7 +1371,7 @@
     ljud.leverans();
     // Uppdrag: lämnade kristaller (och kistan om den landades)
     for (const t of ['bla', 'gron', 'lila']) uppdragFram('lever', t, last[t]);
-    if (kistaLandad) uppdragFram('kista');
+    if (kistaLandad) uppdragFram('kista', null, kistorTagna().length, true);   // kistuppdragen räknar alla tagna kistor
     const rad = (namn, n, v) => n ? `<tr><td>${namn}</td><td>${n}x</td><td>${n * v}</td></tr>` : '';
     slut(betalt + korgBetalt > 0 ? 'Delivered!' : 'Landed safely', `
       <table>
@@ -2393,7 +2395,7 @@
     const betalt = Math.round(k.varde * k.skick / 100);
     spar.pengar += betalt; spara(); korgBetalt += betalt;
     k.borta = true; kistaTagen(k); spara();   // lämnad kista kommer aldrig tillbaka
-    uppdragFram('kista');
+    uppdragFram('kista', null, kistorTagna().length, true);   // kistuppdragen räknar alla tagna kistor
     if (k === krok) { krok = null; krokPaus = 1; }
     text(k.x, k.y - 14, '+' + betalt + ' coins!', '#f8d848');
     toast('Chest delivered! +' + betalt + ' coins');
