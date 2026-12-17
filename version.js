@@ -1,1 +1,1 @@
-window.VERSION = '2026-12-17 14:11';
+window.VERSION = '2026-12-17 14:27';

@@ -27,6 +27,9 @@ window.CONFIG = {
   // ---- Landning och krockar ----
   landningMaxFart: 35,    // så här fort får du landa utan skada (raketen upprätt)
   landningMaxVinkel: 0.45,// hur snett du får stå vid landning (0.45 ≈ 25 grader)
+  // Snällare på plattorna (Dette, 17 december 2026): där får man landa så här många gånger hårdare och lite snettare,
+  // även med tom tank. Så kraschar man inte på mållinjen.
+  plattaLandning: { fart: 1.6, vinkel: 1.4 },
   tippFart: 3,
   // Lutar raketen mer än så här mycket när den står på marken (upp och ner eller på sidan) går den att vrida,
   // så att man inte sitter fast (Dette). I radianer: 1.05 = ungefär 60 grader.
@@ -57,10 +60,11 @@ window.CONFIG = {
     g: { namn: 'Grönt kristallblock',  liv: 7,   laser: 1, grus: 0, bla: 0,   gron: 2.5, lila: 0 },
     p: { namn: 'Lila kristallblock',   liv: 9,   laser: 1, grus: 0, bla: 0,   gron: 0,   lila: 2.5 },
     // Spärrarna mellan biomerna. Man behöver bara borra ett hål (3 rutor) för att komma förbi.
-    X: { namn: 'Superhård sten',       liv: 12,  laser: 1, grus: 3, bla: 0,   gron: 0,   lila: 0 },   // mellan Stone och Ice
-    Y: { namn: 'Isberg',               liv: 16,  laser: 2, grus: 4, bla: 0,   gron: 0,   lila: 0 },   // mellan Ice och The Dark
-    Q: { namn: 'Magmasten',            liv: 20,  laser: 3, grus: 5, bla: 0,   gron: 0,   lila: 0 },   // mellan The Dark och Lava
-    K: { namn: 'Kärnsten',             liv: 18,  laser: 4, grus: 6, bla: 0,   gron: 0,   lila: 0 },   // spärren ner till The Core
+    // De släpper kristaller per ruta, mer värt ju djupare (Dette, 17 december 2026)
+    X: { namn: 'Superhård sten',       liv: 12,  laser: 1, grus: 3, bla: 2,   gron: 0,   lila: 0 },   // mellan Stone och Ice
+    Y: { namn: 'Isberg',               liv: 16,  laser: 2, grus: 4, bla: 0,   gron: 1,   lila: 0 },   // mellan Ice och The Dark
+    Q: { namn: 'Magmasten',            liv: 20,  laser: 3, grus: 5, bla: 0,   gron: 0,   lila: 1 },   // mellan The Dark och Lava
+    K: { namn: 'Kärnsten',             liv: 18,  laser: 4, grus: 6, bla: 0,   gron: 0,   lila: 1.5 },   // spärren ner till The Core
     // Används inte i kartan just nu, men finns kvar om du vill ha dem:
     r: { namn: 'Jord',                 liv: 0.5, laser: 1, grus: 1, bla: 0,   gron: 0,   lila: 0 },
     R: { namn: 'Sten',                 liv: 1.2, laser: 1, grus: 2, bla: 0,   gron: 0,   lila: 0 },
@@ -209,7 +213,7 @@ window.CONFIG = {
   ytMorkerFade: 2,       // hur många rutor under markytan det tar innan grottan är helt svart, sedd från ytan (Dette)
   // Månen på himlen vid ytan: x = andel av skärmbredden, y = rad, radie i pixlar, parallax = hur mycket den släpar efter, sken = glöd
   // skarmY = hur högt på skärmen månen sitter (0 = överst). parallax = hur mycket den glider när kameran rör sig (0 = står helt still)
-  mane: { x: 0.74, skarmY: 0.16, radie: 14, parallax: 0.03, sken: 0.18 },
+  mane: { x: 0.74, skarmY: 0.16, radie: 14, parallax: 0, sken: 0.18 },   // Dette 17 dec: helt fast, som stjärnorna
 
   // Mönster i grottbakgrunden, så att man ser att man rör sig fast det är mörkt (0 = inget, 1 = överallt)
   bakgrund: {
@@ -242,11 +246,15 @@ window.CONFIG = {
   // ---- Fiender ----
   // Fiender dör bara av vapen, aldrig av krockar. byte = hur många kristaller de släpper.
   // Dette, 17 december 2026: långsammare, tåligare och mer byte (förut liv 3, fart 38, byte 0.5). sken = ljuset runt dem i pixlar.
-  fladdermus: { liv: 8, fart: 26, vaknaAvstand: 90, bransleSkada: 4, lastSkada: 8, byte: 2, sken: 14 },
+  // knuff = hur långt ett skott trycker dem bakåt (förut 0.2). Låg knuff: de stannar bara till och når fram ändå (Dette).
+  fladdermus: { liv: 8, fart: 30, vaknaAvstand: 90, bransleSkada: 4, lastSkada: 8, byte: 2, sken: 14, knuff: 0.04 },
   // skottFart sänkt (Dette: skotten var svåra att undvika). Torn 75 -> 50, drönare 90 -> 60.
-  torn:       { liv: 6, skjutAvstand: 120, intervall: 2.2, skottFart: 50, bransleSkada: 5, lastSkada: 10, byte: 2 },
+  torn:       { liv: 6, skjutAvstand: 120, intervall: 2.2, skottFart: 40, bransleSkada: 5, lastSkada: 10, byte: 3.5 },   // Dette 17 dec: skott 50 -> 40, byte 2 -> 3.5
   dronare:    { liv: 5, fart: 50, vaknaAvstand: 110, avstand: 60, skjutAvstand: 110, intervall: 1.8, skottFart: 60, bransleSkada: 5, lastSkada: 10, byte: 2 },
   // Fiendeskotten lyser i mörkret (Dette). skottSken = hur stort skenet runt varje skott är i pixlar.
+  // Fienderna slumpas till nya platser varje runda (Dette, december 2026). avstand = minst så många rutor mellan dem,
+  // plattAvstand = minst så många rutor från plattor och lava. pa: false = de står där kartan säger.
+  fiendeSlump: { pa: true, avstand: 5, plattAvstand: 8 },
   skottSken: 9,
   // Skeppets egna skott lyser upp omgivningen (Dette, december 2026). Hur stort ljuset runt varje skott är i pixlar.
   skeppSkottSken: 22,

@@ -1161,6 +1161,23 @@
   }
   $('kartKnapp').addEventListener('click', visaKarta);
   $('kartStang').addEventListener('click', stangKarta);
+  // EXIT (Dette, 17 december 2026): avslutar rundan och går till menyn. Lasten försvinner, men kartan och hålen
+  // i spärrarna sparas. Första trycket frågar "Are you sure?", andra trycket (inom 3 sekunder) avslutar.
+  let exitFraga = 0;
+  $('kartExit').addEventListener('click', () => {
+    const k = $('kartExit');
+    if (performance.now() > exitFraga) {
+      exitFraga = performance.now() + 3000;
+      k.textContent = 'SURE? CARGO IS LOST';
+      setTimeout(() => { k.textContent = 'EXIT'; }, 3000);
+      return;
+    }
+    exitFraga = 0; k.textContent = 'EXIT';
+    if (lage !== 'karta') return;
+    sparaSett();
+    $('karta').classList.add('dold');
+    visaMeny();
+  });
   addEventListener('keydown', e => {
     if (e.code === 'KeyM' || e.code === 'KeyP') { if (lage === 'karta') stangKarta(); else visaKarta(); }
   });
@@ -1485,15 +1502,18 @@
     }
     // upprätt = står rätt mot marken (på en backe räknas backens lutning som rakt)
     const uppratt = Math.min(Math.abs(skepp.a), Math.abs(vinkelNorm(skepp.a - markVinkel))) < C.landningMaxVinkel;
-    if (maxKrock > C.kraschFart) return krasch();
+    // På en platta är landningen snällare (Dette): hårdare och lite snettare går bra, även med tom tank
+    const pl = C.plattaLandning || { fart: 1, vinkel: 1 };
+    const plattVinkelOk = paPlatta && Math.min(Math.abs(skepp.a), Math.abs(vinkelNorm(skepp.a - markVinkel))) < C.landningMaxVinkel * pl.vinkel;
+    const okPlatta = plattVinkelOk && maxKrock <= C.landningMaxFart * pl.fart;
+    if (maxKrock > C.kraschFart && !okPlatta) return krasch();
     // Tom tank (Dette): minsta nudd mot en vägg eller något annat spränger raketen.
-    // Undantag: en mjuk landning på en landningsplatta räknas ändå (räddning i sista sekunden).
+    // Undantag: en landning på en landningsplatta räknas ändå (räddning i sista sekunden).
     if (!harBransle && maxKrock > C.tomTankKrock) {
-      const raddad = paPlatta && uppratt && maxKrock <= C.landningMaxFart;
-      if (!raddad) return krasch();
+      if (!okPlatta) return krasch();
     }
     if (maxKrock > C.krockGrans) {
-      const mjukLandning = mark && uppratt && maxKrock <= C.landningMaxFart;
+      const mjukLandning = okPlatta || (mark && uppratt && maxKrock <= C.landningMaxFart);
       if (!mjukLandning) {
         traff(maxKrock);
         if (bransle <= 0) return krasch();   // krocken tog sista droppen
@@ -1513,7 +1533,7 @@
 
     // Landning på platta = lämna bytet
     const fartNu = Math.hypot(skepp.vx, skepp.vy);
-    const vilarPaPlatta = paPlatta && uppratt && fartNu < 10;
+    const vilarPaPlatta = paPlatta && (uppratt || plattVinkelOk) && fartNu < 10;
     if (vilarPaPlatta) {
       viloTid += dt;
       // har man landat här blir det startpunkten nästa runda
@@ -1641,6 +1661,43 @@
     return n;
   }
 
+  // Fienderna hamnar på nya ställen varje runda (Dette, 17 december 2026). Lika många per biom som i kartan,
+  // men på slumpade platser där de passar: fladdermöss under ett plant tak, torn på ett plant golv och drönare
+  // mitt i luften. Inte nära plattor, lava eller varandra. Ställs in under fiendeSlump i config.js.
+  function slumpaFiender(lista) {
+    const fs = C.fiendeSlump;
+    if (!fs || !fs.pa) return;
+    const luft = (x, y) => ruta(x, y) === '.';
+    const plant = (x, y) => FAST.has(ruta(x, y)) && !snedInfo(x, y);
+    const passar = {
+      F: (x, y) => luft(x, y) && plant(x, y - 1) && luft(x, y + 1) && luft(x, y + 2),
+      T: (x, y) => luft(x, y) && plant(x, y + 1) && luft(x, y - 1),
+      S: (x, y) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!luft(x + a, y + b)) return false; return true; },
+    };
+    // plattor och lava att hålla avstånd till
+    const nara = (x, y, lst, d) => lst.some(([a, b]) => Math.abs(a - x) < d && Math.abs(b - y) < d);
+    const naraKarta = new Uint8Array(W * H), d0 = fs.plattAvstand;   // 1 = för nära en platta eller lava
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ('BDL'.includes(ruta(x, y)))
+      for (let b = Math.max(0, y - d0 + 1); b < Math.min(H, y + d0); b++) for (let a = Math.max(0, x - d0 + 1); a < Math.min(W, x + d0); a++) naraKarta[b * W + a] = 1;
+    const tagna = lista.filter(e => !'FTS'.includes(e.ch)).map(e => [e.x, e.y]);   // taggar, lasrar m.m. står kvar
+    // alla platser som passar, per sort och biom (räknas en gång per runda)
+    const platser = {};
+    for (let y = ytRad + 3; y < H - 1; y++) for (let x = 1; x < W - 1; x++) for (const ch of 'FTS') {
+      if (naraKarta[y * W + x] || !passar[ch](x, y)) continue;
+      (platser[ch + biomVid(x, y)] = platser[ch + biomVid(x, y)] || []).push([x, y]);
+    }
+    for (const e of lista) {
+      if (!'FTS'.includes(e.ch)) continue;
+      const lst = platser[e.ch + biomVid(e.x, e.y)] || [];
+      let ny = null;
+      for (let f = 0; f < 60 && !ny && lst.length; f++) {
+        const [x, y] = lst[Math.floor(Math.random() * lst.length)];
+        if (!nara(x, y, tagna, fs.avstand)) ny = [x, y];
+      }
+      if (ny) { e.x = ny[0]; e.y = ny[1]; }   // hittas ingen plats står den kvar där kartan säger
+      tagna.push([e.x, e.y]);
+    }
+  }
   function byggVarelser() {
     fiender = []; faror = []; skott = [];
     const lista = [];
@@ -1648,6 +1705,7 @@
       const ch = grid[y][x];
       if ('FTSVzZUMOW'.includes(ch)) { lista.push({ ch, x, y }); grid[y][x] = flykt ? ' ' : '.'; liv[y][x] = 0; }
     }
+    if (!flykt) slumpaFiender(lista);
     // Saker som hänger i taket eller står på golvet ska ha en rak yta, inte en sned backe
     plattRutor = new Set();
     for (const { ch, x, y } of lista) {
@@ -1902,7 +1960,7 @@
         for (const f of fiender) {
           if (f.dod || Math.hypot(f.x - s.x, f.y - s.y) > (f.radie || 6) + s.storlek) continue;
           s.borta = true; f.liv -= s.skada; f.traffT = 0.15;
-          if (f.typ === 'flad') { f.lage = 'jagar'; f.vx += s.vx * 0.2; f.vy += s.vy * 0.2; }
+          if (f.typ === 'flad') { f.lage = 'jagar'; const k = C.fladdermus.knuff ?? 0.2; f.vx += s.vx * k; f.vy += s.vy * k; }   // knuff = hur mycket ett skott trycker dem bakåt
           if (f.liv <= 0) dodaFiende(f);
           break;
         }
@@ -2457,16 +2515,22 @@
         const c = ruta(tx, ty);
         if (visarBg(c, tx, ty)) continue;
         ctx.fillStyle = '#120d1f'; ctx.fillRect(tx * T, ty * T, T, T);
-        if (c === ' ' && (tx * 73 + ty * 151 + tx * ty * 7) % 13 === 0) {
-          // stjärnorna blinkar lite (Dette)
-          const blink = Math.sin(tid * (1.3 + (tx % 5) * 0.4) + tx * 1.7 + ty * 2.3);
-          ctx.fillStyle = blink > 0.75 ? '#e8e4ff' : (tx + ty) % 3 ? '#5a5080' : '#a098d0';
-          const sx = tx * T + (tx * 7) % 16, sy = ty * T + (ty * 5) % 16;
-          ctx.fillRect(sx, sy, 1, 1);
-          if (blink > 0.93 && (tx + ty) % 3 === 0) {   // de ljusaste får ett litet kors när de blinkar
-            ctx.fillStyle = 'rgba(232,228,255,0.6)';
-            ctx.fillRect(sx - 1, sy, 1, 1); ctx.fillRect(sx + 1, sy, 1, 1); ctx.fillRect(sx, sy - 1, 1, 1); ctx.fillRect(sx, sy + 1, 1, 1);
-          }
+      }
+      // Stjärnorna sitter fast på skärmen precis som månen (Dette, 17 december 2026): de är oändligt långt bort,
+      // så de följer inte med när man flyger. De syns bara där himlen syns (marken glider över dem).
+      for (let gy = 0; gy * T < canvas.height; gy++) for (let gx = 0; gx * T < cw; gx++) {
+        if ((gx * 73 + gy * 151 + gx * gy * 7) % 13 !== 0) continue;
+        const sx = Math.round(kamera.x) + gx * T + (gx * 7) % 16, sy = Math.round(kamera.y) + gy * T + (gy * 5) % 16;
+        const tx = Math.floor(sx / T), ty = Math.floor(sy / T);
+        if (ty > ytRad || ruta(tx, ty) !== ' ' || visarBg(' ', tx, ty)) continue;
+        // stjärnorna blinkar lite (Dette)
+        const blink = Math.sin(tid * (1.3 + (gx % 5) * 0.4) + gx * 1.7 + gy * 2.3);
+        ctx.fillStyle = blink > 0.75 ? '#e8e4ff' : (gx + gy) % 3 ? '#5a5080' : '#a098d0';
+        const px = Math.round(sx), py = Math.round(sy);
+        ctx.fillRect(px, py, 1, 1);
+        if (blink > 0.93 && (gx + gy) % 3 === 0) {   // de ljusaste får ett litet kors när de blinkar
+          ctx.fillStyle = 'rgba(232,228,255,0.6)';
+          ctx.fillRect(px - 1, py, 1, 1); ctx.fillRect(px + 1, py, 1, 1); ctx.fillRect(px, py - 1, 1, 1); ctx.fillRect(px, py + 1, 1, 1);
         }
       }
       if (!flykt) ritaMane(markY);
@@ -2813,8 +2877,18 @@
   function ritaVarningsPil(x, y) {
     x = Math.round(x); y = Math.round(y);
     ctx.fillStyle = '#ff3030';
-    ctx.fillRect(x - 1, y - 6, 2, 5);
-    for (let i = 0; i < 4; i++) ctx.fillRect(x - 4 + i, y - 1 + i, 8 - i * 2, 1);
+    ctx.fillRect(x - 2, y - 10, 4, 8);
+    for (let i = 0; i < 6; i++) ctx.fillRect(x - 6 + i, y - 2 + i, 12 - i * 2, 1);
+  }
+  // Pilen sitter i överkanten av skärmen, rakt ovanför en tagg som har lossnat men inte syns än (Dette, 17 december 2026)
+  function ritaTaggVarningar() {
+    if (Math.floor(tid * 8) % 2) return;   // blinkar
+    for (const h of faror) {
+      if (h.typ !== 'ras' || h.lage === 'hanger') continue;
+      const sx = h.x - kamera.x;
+      if (h.y + 8 > kamera.y || sx < 0 || sx > canvas.width) continue;   // taggen syns redan, eller är långt åt sidan
+      ritaVarningsPil(sx, 14);
+    }
   }
   // Skylten mitt på skärmen när man kommer till ett nytt biom
   function ritaSkylt() {
@@ -3045,7 +3119,6 @@
     for (const s of skott) ljushal(s.x - kx, s.y - ky, s.fran === 'skepp' ? (C.skeppSkottSken || 22) : (C.skottSken || 9) * 0.7, s.fran === 'skepp' ? 0.75 : 0.55);
     // fladdermössen lyser svagt så att man ser dem komma (Dette, 17 december 2026): fladdermus.sken i config.js
     for (const f of fiender) if (f.typ === 'flad' && !f.dod) ljushal(f.x - kx, f.y - ky, C.fladdermus.sken || 14, f.lage === 'sover' ? 0.3 : 0.55);
-    for (const h of faror) if (h.typ === 'ras' && h.lage !== 'hanger') ljushal(h.x - kx, h.y + 10 - ky, 16, 0.6);   // varningspilen syns i mörkret
     for (const z of zoner) ljushal(z.cx - kx, z.topp - ky, 26, 0.6);   // drop zones har lampor
     for (const g of korgar) ljushal(g.tx * T + 8 - kx, g.ty * T + 6 - ky, 20, 0.7);   // lådorna lyser också
     ctx.save();
@@ -3162,8 +3235,6 @@
           ctx.restore();
         }
         rita('stalactite', h.x - 8 + sk, h.y - 8);
-        // Röd blinkande varningspil under taggen när den lossnar och faller (Dette, 17 december 2026)
-        if (h.lage !== 'hanger' && Math.floor(tid * 8) % 2 === 0) ritaVarningsPil(h.x, h.y + 14);
       } else if (h.typ === 'block') {
         for (let x = 0; x < h.w; x += T) rita('block', h.x + x, h.y);
         if (h.el) ritaElBlock(h);
@@ -3300,6 +3371,7 @@
     }
     ctx.globalAlpha = 1;
     ctx.restore();
+    ritaTaggVarningar();
     ritaSkylt();
     // röd blink i kanten när man krockar eller blir träffad
     if (rodBlink > 0) {
