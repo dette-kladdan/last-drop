@@ -475,7 +475,7 @@
   //  så högt över marken att man måste hovra för att nå dem med lasern
   // ---------------------------------------------------------
   const KLOT_BILD = { b: 'orbB', g: 'orbG', p: 'orbP' };
-  const KLOT_FARG = { b: [72, 168, 248], g: [88, 208, 112], p: [176, 96, 240] };
+  const KLOT_FARG = { b: [46, 134, 255], g: [126, 214, 28], p: [224, 64, 200] };   // klarblå, lime, magenta (som bilderna)
   // Hur långt lasern kan nå som mest (fullt uppgraderad Laser Range), plus marginal
   function klotMinAvstand() {
     const u = C.uppgraderingar.find(x => x.id === 'rackvidd');
@@ -533,9 +533,11 @@
     }
     // 2. Resten slumpas varje runda (Dette): olika platser och lite olika antal, färgen efter djupet
     //    (mest blå högt upp, mest lila längst ner, men lite av varje överallt)
+    //    Inga slumpade klot nära platsen där rundan börjar (Dette): minst klot.startAvstand rutor bort.
+    const sp = startPlatta(), sx = sp.cx / T, sy = sp.topp / T, sa = C.klot.startAvstand || 0;
     const perBiom = C.biomer.map(() => []);
     for (let ty = ytRad + C.klot.fastaRader + 1; ty < H; ty++) for (let tx = 0; tx < W; tx++)
-      if (klotPlats(tx, ty, minD)) perBiom[Math.min(perBiom.length - 1, biomVid(tx, ty))].push([tx, ty]);
+      if (klotPlats(tx, ty, minD) && Math.hypot(tx + 0.5 - sx, ty + 0.5 - sy) >= sa) perBiom[Math.min(perBiom.length - 1, biomVid(tx, ty))].push([tx, ty]);
     perBiom.forEach((platser, b) => {
       const [lo, hi] = C.klot.antal[Math.min(b, C.klot.antal.length - 1)];
       const mal = lo + Math.floor(Math.random() * (hi - lo + 1));
@@ -2454,10 +2456,18 @@
         if (visarBg(c, tx, ty)) continue;
         ctx.fillStyle = '#120d1f'; ctx.fillRect(tx * T, ty * T, T, T);
         if (c === ' ' && (tx * 73 + ty * 151 + tx * ty * 7) % 13 === 0) {
-          ctx.fillStyle = (tx + ty) % 3 ? '#5a5080' : '#a098d0';
-          ctx.fillRect(tx * T + (tx * 7) % 16, ty * T + (ty * 5) % 16, 1, 1);
+          // stjärnorna blinkar lite (Dette)
+          const blink = Math.sin(tid * (1.3 + (tx % 5) * 0.4) + tx * 1.7 + ty * 2.3);
+          ctx.fillStyle = blink > 0.75 ? '#e8e4ff' : (tx + ty) % 3 ? '#5a5080' : '#a098d0';
+          const sx = tx * T + (tx * 7) % 16, sy = ty * T + (ty * 5) % 16;
+          ctx.fillRect(sx, sy, 1, 1);
+          if (blink > 0.93 && (tx + ty) % 3 === 0) {   // de ljusaste får ett litet kors när de blinkar
+            ctx.fillStyle = 'rgba(232,228,255,0.6)';
+            ctx.fillRect(sx - 1, sy, 1, 1); ctx.fillRect(sx + 1, sy, 1, 1); ctx.fillRect(sx, sy - 1, 1, 1); ctx.fillRect(sx, sy + 1, 1, 1);
+          }
         }
       }
+      if (!flykt) ritaMane(markY);
     }
     // 5. Berg i fjärran vid ytan (marken ritas ovanpå)
     if (!flykt && kamera.y < markY + T) {
@@ -2470,6 +2480,33 @@
           ctx.fillRect(wx, markY - h, 2, h);
         }
       });
+    }
+  }
+  // Månen på himlen ovanför ytan (Dette): stor och pixlad med kratrar, glider långsamt (parallax). Värden: mane i config.js.
+  const MANE_KRATRAR = [[-5, -4, 3.2], [4, 3, 2.4], [-2, 6, 1.8], [6, -5, 1.6], [-7, 3, 1.4], [1, -1, 1.2]];
+  function ritaMane(markY) {
+    const m = C.mane;
+    if (!m) return;
+    const cw = canvas.width, R = m.radie, P = 2;   // P = pixelstorlek
+    const cx = Math.round((kamera.x + cw * m.x - kamera.x * m.parallax) / P) * P;
+    const cy = Math.round((m.y * T - (kamera.y - m.y * T) * m.parallax * 0.5) / P) * P;
+    if (cy - R * 2 > markY || cx + R * 3 < kamera.x || cx - R * 3 > kamera.x + cw) return;
+    // svagt sken runt månen
+    const g = ctx.createRadialGradient(cx, cy, R * 0.8, cx, cy, R * 3);
+    g.addColorStop(0, 'rgba(220,215,190,' + m.sken + ')'); g.addColorStop(1, 'rgba(220,215,190,0)');
+    ctx.fillStyle = g; ctx.fillRect(cx - R * 3, cy - R * 3, R * 6, Math.min(R * 6, markY - (cy - R * 3)));
+    for (let y = -R; y < R; y += P) for (let x = -R; x < R; x += P) {
+      const px = x + P / 2, py = y + P / 2, d = Math.hypot(px, py);
+      if (d > R || cy + y >= markY) continue;
+      let farg = '#e6e0c6';
+      if (px + py * 0.6 > R * 0.55) farg = '#b8b096';             // skugga nere till höger
+      if (px + py * 0.6 < -R * 0.6) farg = '#fbf7e4';             // glans uppe till vänster
+      for (const [kx, ky, kr] of MANE_KRATRAR) {
+        const kd = Math.hypot(px - kx * R / 14, py - ky * R / 14), rr = kr * R / 14;
+        if (kd < rr) { farg = kd < rr - 1.5 ? '#a8a088' : '#cfc8ac'; break; }
+      }
+      if (d > R - P) farg = farg === '#fbf7e4' ? '#e6e0c6' : '#9c9580';   // mörkare kant
+      ctx.fillStyle = farg; ctx.fillRect(cx + x, cy + y, P, P);
     }
   }
   // Mörka siluetter av pelare och stenblock som glider lite långsammare än väggarna
@@ -2916,15 +2953,27 @@
     mctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
   function ritaMorker() {
-    if (morkHel < 0.02) return;
     const cw = canvas.width, ch = canvas.height;
-    if (morkCanvas.width !== cw || morkCanvas.height !== ch) { morkCanvas.width = cw; morkCanvas.height = ch; }
     const kx = Math.round(kamera.x), ky = Math.round(kamera.y);
+    // Grottan under ytan är alltid svart, även sedd ovanifrån från basen (Dette). Bara ytan är ljus.
+    const ytGrans = (ytRad + 1) * T - ky, ytFade = (C.ytMorkerFade ?? 2) * T;
+    if (morkHel < 0.02 && ytGrans >= ch) return;
+    if (morkCanvas.width !== cw || morkCanvas.height !== ch) { morkCanvas.width = cw; morkCanvas.height = ch; }
     mctx.globalCompositeOperation = 'source-over';
     mctx.clearRect(0, 0, cw, ch);
     // Helt svart i grottan. Bara lampan (och lava, lasrar, skott, drop zones) lyser.
-    mctx.fillStyle = 'rgba(' + stamning.mork.map(Math.round).join(',') + ',' + morkHel + ')';   // mörkret har en aning av biomets färg
-    mctx.fillRect(0, 0, cw, ch);
+    const rgb = 'rgba(' + stamning.mork.map(Math.round).join(',') + ',';   // mörkret har en aning av biomets färg
+    if (morkHel >= 0.98 || ytGrans + ytFade <= 0) {
+      mctx.fillStyle = rgb + Math.max(morkHel, ytGrans + ytFade <= 0 ? 1 : 0) + ')';
+      mctx.fillRect(0, 0, cw, ch);
+    } else {
+      // uppe vid ytan: himlen ljus, och under markytan tonar det snabbt över i helt svart
+      const g = mctx.createLinearGradient(0, ytGrans, 0, ytGrans + ytFade);
+      g.addColorStop(0, rgb + morkHel + ')');
+      g.addColorStop(1, rgb + '1)');
+      mctx.fillStyle = g;
+      mctx.fillRect(0, 0, cw, ch);
+    }
     mctx.globalCompositeOperation = 'destination-out';
     // Ju mörkare stället är, desto kortare når lampan
     const radie = lampRadie();
