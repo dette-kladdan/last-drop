@@ -26,6 +26,7 @@
     bat: 'bat', drone: 'drone', turret: 'turret', stalactite: 'stalactite', block: 'block', lava: 'lava',
     chest: 'chest', bin: 'bin', meteor: 'meteor', boss: 'boss',
     orbB: 'orb_blue', orbG: 'orb_green', orbP: 'orb_purple',   // kristallkloten som svävar
+    junk: 'junk',   // skräp på golven, fem bilder bredvid varandra
   };
   // Varje biom har egna väggar, innerhörn och bakgrund
   C.biomer.forEach((b, i) => {
@@ -447,6 +448,7 @@
     }
     rensaSned();   // kartan och de raka rutorna är klara: räkna backarna på nytt
     byggKlot();
+    byggSkrap();
   }
   let korgar = [];
   // Drop zonerna numreras uppifrån och ner, så nya zoner i kartan flyttar numren. Hittade zoner och startpunkten
@@ -501,22 +503,24 @@
   function byggKlot() {
     klot = [];
     if (flykt) return;
-    const minD = klotMinAvstand(), upptagen = new Set();
-    const ledig = (x, y) => { for (const o of klot) if (Math.abs(o.tx - x) < 3 && Math.abs(o.ty - y) < 3) return false; return true; };
+    const minD = klotMinAvstand(), avst = C.klot.avstand || 3;
+    const ledig = (x, y, a = avst) => { for (const o of klot) if (Math.abs(o.tx - x) < a && Math.abs(o.ty - y) < a) return false; return true; };
     const nytt = (tx, ty, typ) => {
       const st = C.stenar[typ];
       klot.push({ tx, ty, typ, bx: tx * T + T / 2, by: ty * T + T / 2, x: tx * T + T / 2, y: ty * T + T / 2,
         fas: rutHash(tx, ty, 77) * 6.28, liv: st.liv, max: st.liv, r: C.klot.radie, skakT: 0 });
     };
-    // 1. Kristallerna i kartan: på sin ruta, eller närmaste lediga plats i luften om rutan inte duger
-    //    (sök genom grottan, inte genom berget). verktyg/bygg-klotkarta.ps1 har redan valt bra rutor.
+    // 1. De fasta kloten högst upp i kartan (blå klot nära starten, så första rundan alltid går att klara):
+    //    på sin ruta, eller närmaste lediga plats i luften om rutan inte duger (sök genom grottan, inte genom berget).
+    //    Djupare b/g/p i karta.js används inte av spelet längre (bara av balanssimuleringen), kloten där slumpas.
     let missade = 0;
     for (const a of kristallAnkare) {
+      if (a.y > ytRad + C.klot.fastaRader) continue;
       const sett = new Set([a.x + ',' + a.y]), ko = [[a.x, a.y, 0]];
       let hittad = null;
       while (ko.length) {
         const [x, y, d] = ko.shift();
-        if (klotPlats(x, y, minD) && ledig(x, y)) { hittad = [x, y]; break; }
+        if (klotPlats(x, y, minD) && ledig(x, y, 3)) { hittad = [x, y]; break; }   // de fasta får ligga tätare
         if (d >= C.klot.sokRadie) continue;
         for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) {
           const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
@@ -527,16 +531,65 @@
       a.plats = hittad;
       if (hittad) nytt(hittad[0], hittad[1], a.typ); else missade++;
     }
-    // 2. Några extra slumpade klot varje runda, så det lönar sig att leta
-    const platser = [];
-    for (let ty = ytRad + 2; ty < H; ty++) for (let tx = 0; tx < W; tx++) if (klotPlats(tx, ty, minD)) platser.push([tx, ty]);
-    for (let i = 0, forsok = 0; i < C.klot.slumpAntal && platser.length && forsok < 500; forsok++) {
-      const [tx, ty] = platser[Math.floor(Math.random() * platser.length)];
-      if (!ledig(tx, ty)) continue;
-      nytt(tx, ty, ['b', 'g', 'p', 'p'][Math.min(3, biomVid(tx, ty))]);
-      i++;
-    }
+    // 2. Resten slumpas varje runda (Dette): olika platser och lite olika antal, färgen efter djupet
+    //    (mest blå högt upp, mest lila längst ner, men lite av varje överallt)
+    const perBiom = C.biomer.map(() => []);
+    for (let ty = ytRad + C.klot.fastaRader + 1; ty < H; ty++) for (let tx = 0; tx < W; tx++)
+      if (klotPlats(tx, ty, minD)) perBiom[Math.min(perBiom.length - 1, biomVid(tx, ty))].push([tx, ty]);
+    perBiom.forEach((platser, b) => {
+      const [lo, hi] = C.klot.antal[Math.min(b, C.klot.antal.length - 1)];
+      const mal = lo + Math.floor(Math.random() * (hi - lo + 1));
+      const [pb, pg] = C.klot.farger[Math.min(b, C.klot.farger.length - 1)];
+      for (let i = 0, forsok = 0; i < mal && platser.length && forsok < 400; forsok++) {
+        const [tx, ty] = platser[Math.floor(Math.random() * platser.length)];
+        if (!ledig(tx, ty)) continue;
+        const r = Math.random() * 100;
+        nytt(tx, ty, r < pb ? 'b' : r < pb + pg ? 'g' : 'p');
+        i++;
+      }
+    });
     if (missade && window.LD) console.log('Kristallklot: ' + missade + ' kristaller i kartan hittade ingen plats i luften');
+  }
+  // ---------------------------------------------------------
+  //  SKRÄP PÅ GOLVEN, bara för stämningen (Dette, december 2026): skelett, tunnor, skyltar, raketvrak och lådor.
+  //  Ren dekor (man krockar inte), samma ställen varje runda, bara lite grann per biom. Bilderna: assets/junk.png.
+  // ---------------------------------------------------------
+  let skrap = [];
+  function byggSkrap() {
+    skrap = [];
+    if (flykt || !C.skrap) return;
+    const perBiom = C.biomer.map(() => []);
+    for (let ty = ytRad + 2; ty < H - 1; ty++) for (let tx = 1; tx < W - 1; tx++) {
+      // plant golv tre rutor brett, luft ovanför, inga backar
+      if (ruta(tx, ty) !== '.' || ruta(tx, ty - 1) !== '.') continue;
+      if (!arFast(tx - 1, ty + 1) || !arFast(tx, ty + 1) || !arFast(tx + 1, ty + 1)) continue;
+      if (ruta(tx, ty + 1) !== '#' || snedInfo(tx - 1, ty + 1) || snedInfo(tx, ty + 1) || snedInfo(tx + 1, ty + 1)) continue;
+      if (arFast(tx - 1, ty) || arFast(tx + 1, ty)) continue;
+      if ([bas, ...zoner].some(p => p && Math.abs(p.cx - (tx * T + 8)) < 5 * T && Math.abs(p.topp - ty * T) < 4 * T)) continue;
+      perBiom[Math.min(perBiom.length - 1, biomVid(tx, ty))].push([tx, ty]);
+    }
+    perBiom.forEach(lista => {
+      lista.sort((a, b) => rutHash(a[0], a[1], 91) - rutHash(b[0], b[1], 91));
+      const valda = [];
+      for (const [tx, ty] of lista) {
+        if (valda.length >= C.skrap.perBiom) break;
+        if (valda.some(([x, y]) => Math.abs(x - tx) + Math.abs(y - ty) < C.skrap.avstand)) continue;
+        valda.push([tx, ty]);
+        skrap.push({ x: tx * T, y: ty * T, typ: Math.floor(rutHash(tx, ty, 92) * 5), spegel: rutHash(tx, ty, 93) < 0.5 });
+      }
+    });
+  }
+  function ritaSkrap() {
+    if (!img.junk) return;
+    const kx = kamera.x, ky = kamera.y, cw = canvas.width, ch = canvas.height;
+    for (const s of skrap) {
+      if (s.x < kx - 20 || s.x > kx + cw + 20 || s.y < ky - 20 || s.y > ky + ch + 20) continue;
+      if (s.spegel) {
+        ctx.save(); ctx.translate(s.x + 16, s.y); ctx.scale(-1, 1);
+        ctx.drawImage(img.junk, s.typ * 16, 0, 16, 16, 0, 0, 16, 16);
+        ctx.restore();
+      } else ctx.drawImage(img.junk, s.typ * 16, 0, 16, 16, s.x, s.y, 16, 16);
+    }
   }
   function uppdateraKlot(dt) {
     const g = C.klot.gung, dr = C.klot.drift;
@@ -576,11 +629,17 @@
       for (let i = 0; i < n; i++) plock.push({ x: o.x + slump(-4, 4), y: o.y + slump(-4, 4), vx: slump(-40, 40), vy: slump(-60, 10), typ, t: 0 });
     }
     const [r, g, b] = KLOT_FARG[o.typ];
-    for (let i = 0; i < 16; i++) {
-      partiklar.push({ x: o.x + slump(-6, 6), y: o.y + slump(-6, 6), vx: slump(-70, 70), vy: slump(-70, 40), liv: slump(0.3, 0.8),
+    for (let i = 0; i < 24; i++) {
+      partiklar.push({ x: o.x + slump(-6, 6), y: o.y + slump(-6, 6), vx: slump(-90, 90), vy: slump(-90, 40), liv: slump(0.3, 0.9),
         farg: i % 3 ? '#5a4e62' : 'rgb(' + r + ',' + g + ',' + b + ')', s: Math.random() < 0.4 ? 2 : 1 });
     }
-    ljud.bryt();
+    // gnistor åt alla håll och en liten skakning, så det känns när klotet spricker
+    for (let i = 0; i < 12; i++) {
+      const v = slump(0, 6.28), f = slump(60, 130);
+      partiklar.push({ x: o.x, y: o.y, vx: Math.cos(v) * f, vy: Math.sin(v) * f, liv: slump(0.15, 0.35), farg: i % 2 ? '#ffffff' : '#fff0a0', s: 1 });
+    }
+    skak = Math.max(skak, 3);
+    ljud.klotSmall();
   }
   function ritaKlot() {
     const kx = kamera.x, ky = kamera.y, cw = canvas.width, ch = canvas.height;
@@ -910,6 +969,9 @@
       },
       laser() { ton(1100 + Math.random() * 400, 0.03, 'square', 0.015); },
       bryt() { brus(0.15, 0.12); ton(180, 0.12, 'square', 0.04, 60); },
+      // kristallklot: små knackar när lasern träffar, och en rejäl smäll med klingande kristaller när det spricker
+      knack() { brus(0.03, 0.05); ton(260 + Math.random() * 80, 0.04, 'square', 0.025, 140); },
+      klotSmall() { brus(0.3, 0.22); ton(140, 0.25, 'square', 0.06, 40); [1320, 1760, 2350].forEach((f, i) => ton(f, 0.1, 'square', 0.025, f * 1.2, 0.05 + i * 0.05)); },
       plock(typ) {
         if (typ === 'grus') ton(660, 0.06, 'square', 0.035);
         else ton(typ === 'bla' ? 990 : 1320, 0.12, 'square', 0.04, typ === 'bla' ? 1480 : 1980);
@@ -1055,7 +1117,7 @@
     const g = k.getContext('2d');
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-      if (!sett[ty * W + tx]) continue;
+      if (!sett[ty * W + tx] && !(inst.dev && inst.helaKartan)) continue;
       const c = ruta(tx, ty);
       let f = null;
       if (c === ' ') f = '#120d1f';
@@ -1851,11 +1913,15 @@
     for (const h of faror) {
       if (h.typ === 'ras') {
         if (h.lage === 'hanger') {
-          if (aktiv && Math.abs(skepp.x - h.x) < 22 && skepp.y > h.y && skepp.y - h.y < 170 && syns(h.x, h.y + 9, skepp.x, skepp.y)) { h.lage = 'skakar'; h.t = 0.45; ljud.rassel(); }
+          // lossnar bara när raketen är nära under (Dette: inga taggar från jättehögt som man inte hinner väja för)
+          const rs = C.rasSten;
+          if (aktiv && Math.abs(skepp.x - h.x) < 22 && skepp.y > h.y && skepp.y - h.y < rs.avstand * T && syns(h.x, h.y + 9, skepp.x, skepp.y)) { h.lage = 'skakar'; h.t = rs.varning; ljud.rassel(); }
         } else if (h.lage === 'skakar') {
+          // varning: taggen darrar och grus rasar från taket innan den släpper
+          if (Math.random() < dt * 25) partiklar.push({ x: h.x + slump(-6, 6), y: h.y - 6, vx: slump(-8, 8), vy: slump(10, 40), liv: slump(0.3, 0.6), farg: Math.random() < 0.5 ? '#6a5a50' : '#8a7868', s: 1 });
           h.t -= dt; if (h.t <= 0) h.lage = 'faller';
         } else if (h.lage === 'faller') {
-          h.vy += 420 * dt; h.y += h.vy * dt;
+          h.vy = Math.min(C.rasSten.maxFart, h.vy + 420 * dt); h.y += h.vy * dt;
           if (aktiv && Math.hypot(skepp.x - h.x, skepp.y - h.y) < 11) {
             skadaSkepp(C.rasSten.bransleSkada, C.rasSten.lastSkada, h.x, h.y - 10);
             krossa(h);
@@ -2080,7 +2146,20 @@
       return;
     }
     laserMal = bast;
-    if (bast.klot) bast.klot.liv -= C.laserStyrka * dt;
+    if (bast.klot) {
+      // träffkänsla (Dette): klotet darrar, flisor i klotets färg yr, och det knackar lite då och då
+      const o = bast.klot;
+      o.liv -= C.laserStyrka * dt;
+      o.skakT = Math.max(o.skakT, 0.06);
+      o.knackT = (o.knackT || 0) - dt;
+      if (o.knackT <= 0) {
+        o.knackT = 0.22 + Math.random() * 0.12;
+        ljud.knack();
+        const [r, g, b] = KLOT_FARG[o.typ];
+        for (let i = 0; i < 3; i++) partiklar.push({ x: o.x + slump(-4, 4), y: o.y + slump(-4, 4), vx: slump(-50, 50), vy: slump(-60, 10), liv: slump(0.2, 0.45),
+          farg: i ? '#6a5e72' : 'rgb(' + r + ',' + g + ',' + b + ')', s: 1 });
+      }
+    }
     else liv[bast.ty][bast.tx] -= C.laserStyrka * dt;
     bransle -= C.bransleLaser * dt;
     if (Math.random() < 0.6) {
@@ -2655,9 +2734,12 @@
         if (o.x < kx - 20 || o.x > kx + cw + 20 || o.y < ky - 20 || o.y > ky + ch + 20) continue;
         const tx = o.tx, ty = o.ty, x = o.x, y = o.y - 2, h = o.fas / 6.28, [r, g, b] = KLOT_FARG[o.typ];
         const andas = 0.6 + 0.4 * Math.sin(tid * 1.7 + o.fas * 5);
-        const rad = C.kristallSken * (0.85 + 0.15 * andas);
+        // glöden i klotets egen färg (Dette): blått, grönt eller lila sken, svagt så mörkret blir kvar
+        const gl = C.klot.glod || { radie: C.kristallSken, styrka: 0.12 };
+        const rad = gl.radie * (0.85 + 0.15 * andas);
         const grad = ctx.createRadialGradient(x, y, 0, x, y, rad);
-        grad.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',' + (0.12 * andas).toFixed(2) + ')');
+        grad.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',' + (gl.styrka * andas).toFixed(2) + ')');
+        grad.addColorStop(0.45, 'rgba(' + r + ',' + g + ',' + b + ',' + (gl.styrka * 0.4 * andas).toFixed(2) + ')');
         grad.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
         ctx.fillStyle = grad; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
         // gnistor: korta blixtar på olika ställen på kristallen
@@ -2961,6 +3043,7 @@
     ritaTon();          // biomets färgton över berg och bakgrund
     ritaKristaller();
     ritaAllDekor();     // mossa, istappar, svampar, magma
+    ritaSkrap();        // skräp på golven (bara stämning)
     ritaKlot();         // kristallkloten som svävar
     // Lådorna bredvid plattorna (pilen guppar lite så man ser dem)
     for (const g of korgar) rita('bin', g.tx * T, g.ty * T + (Math.sin(tid * 3) > 0.6 ? -1 : 0));
@@ -3189,6 +3272,7 @@
     $('instMusik').value = Math.round(inst.musik * 100);
     $('instEffekter').value = Math.round(inst.effekter * 100);
     $('instDev').checked = !!inst.dev;
+    $('instHelaKartan').checked = !!inst.helaKartan;
     $('devDel').classList.toggle('dold', !inst.devSyns);
     instText();
     $('installningar').classList.remove('dold');
@@ -3219,13 +3303,20 @@
     $('instMusikV').textContent = Math.round(inst.musik * 100) + '%';
     $('instEffekterV').textContent = Math.round(inst.effekter * 100) + '%';
     $('devInfo').classList.toggle('dold', !inst.dev || lage !== 'spel');
+    $('helaKartanRad').classList.toggle('dold', !inst.dev);
   }
   $('instMusik').addEventListener('input', e => { inst.musik = e.target.value / 100; ljud.start(); ljud.volym(); instText(); sparaInst(); });
   $('instEffekter').addEventListener('input', e => { inst.effekter = e.target.value / 100; ljud.start(); ljud.volym(); ljud.pip(); instText(); sparaInst(); });
   $('instDev').addEventListener('change', e => { inst.dev = e.target.checked; instText(); sparaInst(); visaTestKnappar(); });
+  // Developer mode (Dette): visa hela världskartan. Det man faktiskt utforskat sparas som vanligt.
+  $('instHelaKartan').addEventListener('change', e => { inst.helaKartan = e.target.checked; sparaInst(); });
   $('instKnapp').addEventListener('click', visaInst);
   $('kartInst').addEventListener('click', visaInst);
-  $('instTillbaka').addEventListener('click', () => { $('installningar').classList.add('dold'); visaKartDev(); });
+  $('instTillbaka').addEventListener('click', () => {
+    $('installningar').classList.add('dold'); visaKartDev();
+    ritaKartBild($('startBild'));
+    if (lage === 'karta') ritaKartBild($('kartBild'));
+  });
   // Developer mode på pauskartan: raketens plats, och tryck på kartan för att se platsen där
   function visaKartDev(text) {
     $('kartDev').classList.toggle('dold', !inst.dev);
@@ -3329,7 +3420,7 @@
 
   // Testläge: lägg till ?debug i adressen för att kunna flytta raketen från konsolen
   if (new URLSearchParams(location.search).has('debug')) {
-    window.LD = { skepp, ruta, get W() { return W; }, get H() { return H; }, get ytRad() { return ytRad; }, get bas() { return bas; }, get zoner() { return zoner; }, get mork() { return morkNu; }, get fiender() { return fiender; }, get klot() { return klot; }, get ankare() { return kristallAnkare; },
+    window.LD = { skepp, ruta, get W() { return W; }, get H() { return H; }, get ytRad() { return ytRad; }, get bas() { return bas; }, get zoner() { return zoner; }, get mork() { return morkNu; }, get fiender() { return fiender; }, get klot() { return klot; }, get ankare() { return kristallAnkare; }, get skrap() { return skrap; }, get lage() { return lage; }, get faror() { return faror; },
       klotPlatser() { const m = klotMinAvstand(), ut = []; for (let y = ytRad + 2; y < H; y++) for (let x = 0; x < W; x++) if (klotPlats(x, y, m)) ut.push([x, y]); return ut; }, get faror() { return faror; }, fyll() { bransle = C.bransleMax; }, tom() { bransle = 0; }, get bransle() { return bransle; }, get fps() { return fps; },
       pengar(n) { spar.pengar += n; spara(); },
       nollstall() { spar.nivaer = {}; spara(); tillampaUppgraderingar(); },

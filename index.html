@@ -211,7 +211,7 @@
   .instRad input[type=range] { width: 100%; accent-color: #f8d848; }
   #devHorn { position: fixed; top: 0; right: 0; width: 80px; height: 80px; z-index: 11; }
   #devDel { display: flex; flex-direction: column; align-items: center; }
-  #devDel.dold { display: none; }
+  #devDel.dold, #helaKartanRad.dold { display: none; }
   .instRad input[type=checkbox] { width: 26px; height: 26px; accent-color: #58d070; }
   .instRad .varde { width: 44px; text-align: right; color: #f8d848; }
   #devInfo { position: fixed; left: 14px; top: 58px; font-size: 12px; color: #58f070; text-shadow: 1px 1px 0 #000; pointer-events: none; line-height: 1.5; }
@@ -349,6 +349,7 @@
     <div id="devHorn"></div>
     <div id="devDel" class="dold">
       <label class="instRad">Developer mode <input type="checkbox" id="instDev"></label>
+      <label class="instRad" id="helaKartanRad">Show whole map <input type="checkbox" id="instHelaKartan"></label>
       <p class="hjalp" style="margin-top:4px !important">Developer mode shows your position, FPS and the test buttons.<br>Tap the map to see the position of any spot.</p>
     </div>
     <button id="instTillbaka" class="stor">BACK</button>

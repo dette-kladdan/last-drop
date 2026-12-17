@@ -78,16 +78,25 @@ window.CONFIG = {
   // ---- Kristallklot (Dette, december 2026) ----
   // Kristallerna svävar fritt i luften som stenklot med kristaller i. De ligger så högt över marken att
   // lasern inte når dem när man står på marken, inte ens med fullt uppgraderad Laser Range, så man måste hovra.
-  // Kristallerna i kartan (b, g, p i karta.js) blir klot på närmaste lediga ställe i luften, samma varje runda.
+  // De översta kristallerna i kartan (b, g, p i karta.js, de blå nära starten) ligger fast. Alla andra slumpas
+  // ut varje runda (Dette: färre klot, och på olika ställen varje gång).
   klot: {
+    fastaRader: 10,       // b/g/p i karta.js högst så här många rader under ytan ligger fast (de blå nära starten)
+    antal: [[8, 11], [7, 10], [7, 10], [8, 12]],   // hur många klot som slumpas ut per biom varje runda (minst, mest): Stone, Ice, The Dark, Lava
+    farger: [[80, 18], [40, 45], [20, 40], [15, 30]], // procent blå och gröna per biom (resten lila)
+    avstand: 5,           // minsta avstånd mellan två klot (rutor), så det inte blir trångt
+    glod: { radie: 16, styrka: 0.28 },   // kloten glöder svagt i sin egen färg i mörkret (0 = inget sken)
     radie: 6,             // hur stort klotet är när man krockar med det (pixlar)
     marginal: 10,         // extra avstånd utöver laserns längsta räckvidd, mellan marken och klotet (pixlar)
     gung: 2.5,            // hur mycket de gungar upp och ner (pixlar)
     drift: 2,             // hur mycket de glider åt sidan (pixlar)
     sokRadie: 14,         // hur långt (rutor) en kristall i kartan får flytta för att hitta en plats i luften
-    slumpAntal: 30,       // hur många extra klot som slumpas ut varje runda (blå högt upp, gröna i mitten, lila längst ner)
     studs: 0.35,          // hur mycket raketen studsar när den krockar med ett klot
   },
+
+  // Skräp på golven bara för stämningen (Dette): skelett, tunnor, skyltar, raketvrak och lådor.
+  // perBiom: hur många per biom (bara lite grann), avstand: minsta avstånd mellan två (rutor). skrap: null stänger av.
+  skrap: { perBiom: 4, avstand: 14 },
 
   // ---- Biomer (utseende efter djup) ----
   // franDjup: från hur många meter (rutor) under marken biomet börjar.
@@ -245,7 +254,9 @@ window.CONFIG = {
   ],
 
   // ---- Hinder ----
-  rasSten:     { bransleSkada: 6, lastSkada: 12 },
+  // avstand: hur långt under taggen (rutor) raketen ska vara för att den ska lossna (förut cirka 10,6)
+  // varning: hur länge den darrar och rasar grus innan den släpper (sekunder), maxFart: högsta fallfart (förut obegränsad)
+  rasSten:     { bransleSkada: 6, lastSkada: 12, avstand: 7, varning: 0.55, maxFart: 200 },
   laserBlink:  { pa: 1.6, av: 1.6, bransleSkada: 5, lastSkada: 10 },
   laserSvep:   { fart: 28, bransleSkada: 5, lastSkada: 10 },
   // Roterande laser (U i kartan): fart = varv-hastighet (radianer per sekund, 6.3 = ett varv), langd = strålens längd åt varje håll i pixlar
