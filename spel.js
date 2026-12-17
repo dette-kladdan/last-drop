@@ -1132,6 +1132,11 @@
       else f = KARTFARG[Math.min(3, biomVid(tx, ty))];
       g.fillStyle = f; g.fillRect(tx, ty, 1, 1);
     }
+    // Developer mode: kistor som är kvar syns som orange rutor på kartan (Dette, 17 december 2026)
+    if (inst.dev) {
+      g.fillStyle = '#ffa020';
+      for (const c of [...kistor, ...(krok ? [krok] : [])]) g.fillRect(Math.floor(c.x / T) - 1, Math.floor(c.y / T) - 1, 3, 3);
+    }
   }
   function visaKarta() {
     if (lage !== 'spel' || flykt) return;
@@ -1359,6 +1364,7 @@
     const kistaLandad = krok && !harKorg(paPlatta);
     const kista = kistaLandad ? kistVarde() : 0;
     const betalt = Math.round(varde * skick / 100) + kista;
+    if (kistaLandad) kistaTagen(krok);
     spar.pengar += betalt; spara();
     ljud.leverans();
     // Uppdrag: lämnade kristaller (och kistan om den landades)
@@ -1682,7 +1688,7 @@
     const tagna = lista.filter(e => !'FTS'.includes(e.ch)).map(e => [e.x, e.y]);   // taggar, lasrar m.m. står kvar
     // alla platser som passar, per sort och biom (räknas en gång per runda)
     const platser = {};
-    for (let y = ytRad + 3; y < H - 1; y++) for (let x = 1; x < W - 1; x++) for (const ch of 'FTS') {
+    for (let y = ytRad + Math.max(3, fs.fritt || 0); y < H - 1; y++) for (let x = 1; x < W - 1; x++) for (const ch of 'FTS') {
       if (naraKarta[y * W + x] || !passar[ch](x, y)) continue;
       (platser[ch + biomVid(x, y)] = platser[ch + biomVid(x, y)] || []).push([x, y]);
     }
@@ -1705,7 +1711,12 @@
       const ch = grid[y][x];
       if ('FTSVzZUMOW'.includes(ch)) { lista.push({ ch, x, y }); grid[y][x] = flykt ? ' ' : '.'; liv[y][x] = 0; }
     }
-    if (!flykt) slumpaFiender(lista);
+    if (!flykt) {
+      slumpaFiender(lista);
+      // närmast basen ska det inte finnas några fiender alls (Dette), även de som inte gick att flytta
+      const fri = ytRad + ((C.fiendeSlump && C.fiendeSlump.fritt) || 0);
+      for (let i = lista.length - 1; i >= 0; i--) if ('FTS'.includes(lista[i].ch) && lista[i].y < fri) lista.splice(i, 1);
+    }
     // Saker som hänger i taket eller står på golvet ska ha en rak yta, inte en sned backe
     plattRutor = new Set();
     for (const { ch, x, y } of lista) {
@@ -2101,32 +2112,27 @@
     const typ = ['bla', 'gron', 'lila', 'lila'][Math.min(f.bi, 3)];
     for (let i = 0; i < antalAv(byte); i++) plock.push({ x: f.x, y: f.y - 6, vx: slump(-30, 30), vy: -60, typ, t: 0 });
   }
-  // Skattkistor ligger utspridda i grottan (Dette): några varje runda, på slumpade ställen,
-  // oftast långt från basen och drop zonerna. Fiender tappar inga kistor längre.
+  // Skattkistor ligger på fasta platser (kista.fasta i config.js) och går bara att ta en gång (Dette, 17 december 2026).
+  // Kistor som redan lämnats står i spar.kistorTagna. Tappas en kista ligger den på sin plats igen nästa runda.
+  const kistorTagna = () => spar.kistorTagna || (spar.kistorTagna = []);
+  function kistaTagen(k) {
+    if (k && k.id != null && !kistorTagna().includes(k.id)) kistorTagna().push(k.id);
+  }
+  // Närmaste plana golv inom 3 rutor (inte längre, så att kistan inte hamnar på andra sidan en spärr).
+  // Finns inget ligger den kvar på sin plats, även i en backe (den ligger still tills kroken tar den).
+  function golvUnder(tx, ty) {
+    const ok = (x, y) => ruta(x, y) === '.' && ruta(x, y - 1) === '.' && FAST.has(ruta(x, y + 1)) && !snedInfo(x, y + 1);
+    for (let r = 0; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (const dx of [0, -r, r, ...Array.from({ length: Math.max(0, 2 * r - 1) }, (_, i) => i - r + 1)]) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) === r && ok(tx + dx, ty + dy)) return [tx + dx, ty + dy];
+    }
+    return [tx, ty];
+  }
   function stroKistor() {
-    const ck = C.kista, plattor = [bas, ...zoner].filter(Boolean);
-    const kandidater = [];
-    for (let ty = ytRad + 2; ty < H - 1; ty++) for (let tx = 1; tx < W - 1; tx++) {
-      // golv: luft här och ovanför, rakt berg under (ingen backe), ingen lava bredvid
-      if (grid[ty][tx] !== '.' || grid[ty - 1][tx] !== '.' || grid[ty + 1][tx] !== '#' || snedInfo(tx, ty + 1)) continue;
-      if (grid[ty][tx - 1] === 'L' || grid[ty][tx + 1] === 'L') continue;
-      const px = tx * T + 8, py = ty * T + 8;
-      let d = Infinity;
-      for (const p of plattor) d = Math.min(d, Math.hypot(p.cx - px, p.topp - py) / T);
-      if (d < ck.minAvstand) continue;
-      kandidater.push({ tx, ty, vikt: Math.pow(d, ck.avstandVikt) });
-    }
-    for (let i = 0; i < ck.perRunda && kandidater.length; i++) {
-      // ju längre från plattorna, desto större chans att kistan hamnar där
-      let summa = 0; for (const k of kandidater) summa += k.vikt;
-      let r = Math.random() * summa, val = kandidater.length - 1;
-      for (let j = 0; j < kandidater.length; j++) { r -= kandidater[j].vikt; if (r <= 0) { val = j; break; } }
-      const k = kandidater[val];
-      const bi = biomVid(k.tx, k.ty);
-      kistor.push({ x: k.tx * T + 8, y: k.ty * T + T - KISTA_R, vx: 0, vy: 0, varde: kistVardeSlump(bi), skick: 100, t: 1 });
-      // inga två kistor nära varandra
-      for (let j = kandidater.length - 1; j >= 0; j--) if (Math.hypot(kandidater[j].tx - k.tx, kandidater[j].ty - k.ty) < 10) kandidater.splice(j, 1);
-    }
+    (C.kista.fasta || []).forEach(([tx, ty, varde], id) => {
+      if (kistorTagna().includes(id)) return;
+      const [gx, gy] = golvUnder(tx, ty);
+      kistor.push({ id, x: gx * T + 8, y: gy * T + T - KISTA_R, vx: 0, vy: 0, varde, skick: 100, t: 1, vilar: true });
+    });
   }
   // Kistans värde: mer ju djupare, men slumpat inom kista.slump, så man vet inte vad den är värd förrän den lämnas (Dette)
   function kistVardeSlump(bi) {
@@ -2386,7 +2392,7 @@
   function levereraKista(k) {
     const betalt = Math.round(k.varde * k.skick / 100);
     spar.pengar += betalt; spara(); korgBetalt += betalt;
-    k.borta = true;
+    k.borta = true; kistaTagen(k); spara();   // lämnad kista kommer aldrig tillbaka
     uppdragFram('kista');
     if (k === krok) { krok = null; krokPaus = 1; }
     text(k.x, k.y - 14, '+' + betalt + ' coins!', '#f8d848');
@@ -2400,7 +2406,8 @@
     const steg = Math.max(1, Math.ceil(dt * 120)), h = dt / steg;
     for (const k of kistor) {
       k.t += dt;
-      for (let i = 0; i < steg; i++) {
+      // en orörd kista ligger stilla på sin plats (annars rullar den iväg i backarna innan man kommer dit)
+      if (!k.vilar) for (let i = 0; i < steg; i++) {
         k.vy += C.gravitation * 1.5 * h;
         k.x += k.vx * h; k.y += k.vy * h;
         kistKollidera(k);
@@ -2411,7 +2418,7 @@
       if (!krok && krokPaus <= 0 && k.t > 0.5 && bransle > 0 &&
           Math.hypot(k.x - skepp.x, k.y - skepp.y) < C.kista.krokAvstand + SKEPP_R &&
           syns(skepp.x, skepp.y, k.x, k.y)) {
-        krok = k;
+        krok = k; k.vilar = false;
         text(skepp.x, skepp.y - 14, 'Hooked! ' + k.varde + ' coins', '#f8d848');
         ljud.ny();
       }
@@ -3569,7 +3576,7 @@
     // Börja om från början (Dette): alla uppgraderingar, mynt, diamanter och uppdrag försvinner.
     // Drop zones, kartan och hålen i spärrarna finns kvar (de nollställs med "Reset all progress").
     delete spar.raket; delete spar.flyktKlar;
-    spar.pengar = 0; spar.nivaer = {}; spar.speltid = 0; spar.reklamer = 0;   // speltimern och reklamräknaren börjar om också
+    spar.pengar = 0; spar.nivaer = {}; spar.speltid = 0; spar.reklamer = 0; spar.kistorTagna = [];   // speltimern och reklamräknaren börjar om också
     spar.diamanter = 0; spar.dNivaer = {}; spar.uppdrag = nyUppdragSpar();
     spara();
     tillampaUppgraderingar(); fyllUppdrag(false); visaTrad();

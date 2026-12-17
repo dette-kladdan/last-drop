@@ -247,14 +247,14 @@ window.CONFIG = {
   // Fiender dör bara av vapen, aldrig av krockar. byte = hur många kristaller de släpper.
   // Dette, 17 december 2026: långsammare, tåligare och mer byte (förut liv 3, fart 38, byte 0.5). sken = ljuset runt dem i pixlar.
   // knuff = hur långt ett skott trycker dem bakåt (förut 0.2). Låg knuff: de stannar bara till och når fram ändå (Dette).
-  fladdermus: { liv: 8, fart: 30, vaknaAvstand: 90, bransleSkada: 4, lastSkada: 8, byte: 2, sken: 14, knuff: 0.04 },
+  fladdermus: { liv: 8, fart: 30, vaknaAvstand: 90, bransleSkada: 4, lastSkada: 8, byte: 2, sken: 14, knuff: 0.2 },   // knuff tillbaka till 0.2 (Dette: 0.04 blev för svårt)
   // skottFart sänkt (Dette: skotten var svåra att undvika). Torn 75 -> 50, drönare 90 -> 60.
   torn:       { liv: 6, skjutAvstand: 120, intervall: 2.2, skottFart: 40, bransleSkada: 5, lastSkada: 10, byte: 3.5 },   // Dette 17 dec: skott 50 -> 40, byte 2 -> 3.5
   dronare:    { liv: 5, fart: 50, vaknaAvstand: 110, avstand: 60, skjutAvstand: 110, intervall: 1.8, skottFart: 60, bransleSkada: 5, lastSkada: 10, byte: 2 },
   // Fiendeskotten lyser i mörkret (Dette). skottSken = hur stort skenet runt varje skott är i pixlar.
   // Fienderna slumpas till nya platser varje runda (Dette, december 2026). avstand = minst så många rutor mellan dem,
   // plattAvstand = minst så många rutor från plattor och lava. pa: false = de står där kartan säger.
-  fiendeSlump: { pa: true, avstand: 5, plattAvstand: 8 },
+  fiendeSlump: { pa: true, avstand: 5, plattAvstand: 8, fritt: 14 },   // fritt: inga fiender så här många rader under ytan (närmast basen, Dette)
   skottSken: 9,
   // Skeppets egna skott lyser upp omgivningen (Dette, december 2026). Hur stort ljuset runt varje skott är i pixlar.
   skeppSkottSken: 22,
@@ -263,7 +263,7 @@ window.CONFIG = {
   // tornSkott = hur många skott tornen skjuter åt gången. filter = färg på fienden.
   // skottFart = hur mycket snabbare skotten går (för sig, så att skotten inte blir lika snabba som fienderna)
   fiendeNiva: [
-    { liv: 1,   fart: 1,    skottFart: 1,    skada: 1,   tornSkott: 1, filter: null,                                  skottFarg: '#ff7a30' },
+    { liv: 0.7, fart: 0.9,  skottFart: 1,    skada: 0.8, tornSkott: 1, filter: null,                                  skottFarg: '#ff7a30' },
     { liv: 2,   fart: 1.15, skottFart: 1.05, skada: 1.4, tornSkott: 1, filter: 'hue-rotate(170deg) saturate(1.4)',   skottFarg: '#80e0ff' },
     { liv: 3.5, fart: 1.3,  skottFart: 1.1,  skada: 1.9, tornSkott: 3, filter: 'hue-rotate(250deg) brightness(1.3)', skottFarg: '#d080ff' },
     { liv: 5,   fart: 1.45, skottFart: 1.15, skada: 2.5, tornSkott: 3, filter: 'hue-rotate(320deg) saturate(2)',     skottFarg: '#ff5030' },
@@ -282,14 +282,36 @@ window.CONFIG = {
   lava:        { bransleSkada: 8, lastSkada: 12 },
   odadligTid:  0.8,       // sekunder man är skyddad efter en träff
 
-  // Skattkistor ligger utspridda i grottan, på nya slumpade ställen varje runda (Dette, december 2026:
-  // fiender tappar inga kistor längre). Flyg nära så fastnar kroken, sedan hänger kistan i ett rep
-  // under raketen och pendlar. Släpp den i lådan vid en landningsplatta för att få betalt.
+  // Skattkistor ligger på fasta platser i grottan och går bara att ta en gång (Dette, 17 december 2026).
+  // Flyg nära så fastnar kroken, sedan hänger kistan i ett rep under raketen och pendlar.
+  // Släpp den i lådan vid en landningsplatta för att få betalt. Tappar man den eller kraschar
+  // ligger den på sin plats igen nästa runda. Lämnade kistor sparas i spar.kistorTagna och kommer aldrig tillbaka.
+  // fasta: [X, Y, mynt] i rutor (samma X/Y som i developer mode). Kistan ställs på golvet under rutan.
+  // Värdet ökar med djupet och med vilken laser som krävs för att komma dit. Det syns först när kistan lämnas.
+  // OBS: sista kistuppdraget i uppdrag.lista ska vara lika många som det finns kistor här.
   kista: {
-    perRunda: 4,          // hur många kistor som ligger ute i grottan varje runda
-    minAvstand: 12,       // ingen kista närmare basen eller en drop zone än så här många rutor
-    avstandVikt: 2,       // ju högre, desto oftare hamnar kistorna långt från plattorna (0 = helt slumpat)
-    varde: [30, 70, 140, 250],  // mynt för en hel kista i varje biom i snitt (samma ordning som biomer)
+    fasta: [
+      [45, 20, 50],    // första kistan (Dette)
+      [12, 26, 70],
+      [3, 39, 80],     // (Dette)
+      [31, 48, 110],
+      [48, 63, 160],   // långt bort i Ice
+      [37, 72, 220],   // bakom X
+      [14, 80, 260],   // bakom X, gömd längst in
+      [23, 93, 300],   // bakom X
+      [61, 23, 260],   // sidovinge bakom Y högt upp
+      [47, 46, 300],   // sidovinge bakom Y
+      [50, 101, 380],  // bakom Y
+      [12, 104, 400],  // bakom Y
+      [61, 84, 450],   // sidovinge bakom Q
+      [52, 117, 500],  // bakom Q
+      [17, 125, 600],  // bakom Q
+      [55, 136, 650],  // bakom Q
+      [37, 173, 800],  // The Core
+      [12, 189, 1000], // The Core, långt in
+      [55, 192, 1000], // The Core, längst ner
+    ],
+    varde: [30, 70, 140, 250],  // bara för testkistor (LD.kista): mynt per biom i snitt
     slump: [0.5, 1.8],    // värdet slumpas mellan halva och 1,8 gånger snittet. Man ser det först när kistan lämnas (Dette)
     repLangd: 30,         // repets längd i pixlar
     krokAvstand: 16,      // så nära måste man flyga för att kroken ska fastna
@@ -392,14 +414,14 @@ window.CONFIG = {
       { id: 'u9',  typ: 'hacka',              antal: 40,  diamant: 8 },
       { id: 'u10', typ: 'djup',               antal: 65,  diamant: 7,  kraver: { laser: 1 } },
       { id: 'u11', typ: 'doda',  sort: 'torn', antal: 5,   diamant: 7,  kraver: { vapen: true } },
-      { id: 'u12', typ: 'kista',              antal: 5,   diamant: 9 },
+      { id: 'u12', typ: 'kista',              antal: 6,   diamant: 9 },
       { id: 'u13', typ: 'lever', sort: 'alla', antal: 150, diamant: 14 },
       { id: 'u14', typ: 'lever', sort: 'gron', antal: 50,  diamant: 10 },
       { id: 'u15', typ: 'doda',  sort: 'alla', antal: 25,  diamant: 10, kraver: { vapen: true } },
       { id: 'u16', typ: 'djup',               antal: 90,  diamant: 10, kraver: { laser: 2 } },
       { id: 'u17', typ: 'lever', sort: 'lila', antal: 20,  diamant: 12, kraver: { laser: 2 } },
       { id: 'u18', typ: 'doda',  sort: 'dron', antal: 8,   diamant: 12, kraver: { vapen: true, laser: 2 } },
-      { id: 'u19', typ: 'kista',              antal: 15,  diamant: 14 },
+      { id: 'u19', typ: 'kista',              antal: 19,  diamant: 14 },
       { id: 'u20', typ: 'djup',               antal: 110, diamant: 14, kraver: { laser: 3 } },
       { id: 'u21', typ: 'lever', sort: 'lila', antal: 100, diamant: 22, kraver: { laser: 2 } },
       { id: 'u22', typ: 'hacka',              antal: 300, diamant: 22 },
