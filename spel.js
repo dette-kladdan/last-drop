@@ -3307,7 +3307,7 @@
     $('bransleVarning').classList.toggle('kritisk', andelKvar < C.bransleVarning / 2);
     $('hudPengar').textContent = spar.pengar;
     // Developer mode: var raketen är (ruta i kartan, pixel och biom)
-    if (inst.dev) $('devInfo').innerHTML = fpsText() + '<br>' + platsText(skepp.x, skepp.y) + '<br>px ' + Math.round(skepp.x) + ', ' + Math.round(skepp.y);
+    if (inst.dev) $('devInfo').innerHTML = fpsText() + ' · ' + speltidText() + '<br>' + platsText(skepp.x, skepp.y) + '<br>px ' + Math.round(skepp.x) + ', ' + Math.round(skepp.y);
   }
   // "X 34  Y 120 · 87 m · Ice Caverns": rutan i kartan (kolumn och rad), djupet och biomet
   function platsText(x, y) {
@@ -3406,10 +3406,24 @@
     const farg = fps.varde < 30 ? '#ff5050' : fps.varde < 50 ? '#f8d848' : '#58f070';
     return `<span style="color:${farg}">${fps.varde} FPS</span> · draw ${fps.ritMs.toFixed(1)} ms`;
   }
+  // Speltimer (Dette, december 2026): total aktiv speltid, bara när man flyger (inte menyer, karta eller paus).
+  // Syns i developer mode och sparas i spar.speltid (sekunder), ungefär var 10:e sekund.
+  let speltidSparad = 0;
+  function rakneSpeltid(dt) {
+    if (lage !== 'spel' || document.hidden) return;
+    spar.speltid = (spar.speltid || 0) + dt;
+    if ((speltidSparad += dt) >= 10) { speltidSparad = 0; spara(); }
+  }
+  function speltidText() {
+    const s = Math.floor(spar.speltid || 0);
+    const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sek = s % 60;
+    return `played ${h}:${String(m).padStart(2, '0')}:${String(sek).padStart(2, '0')}`;
+  }
   function loop(nu) {
     const dt = Math.min(0.05, (nu - forra) / 1000);
     forra = nu;
     tid += dt;
+    rakneSpeltid(dt);
     if (rodBlink > 0) rodBlink -= dt;
     // Mörkret tonar mjukt in/ut efter biomet raketen är i
     const mal = morkerVid(skepp.x, skepp.y);
@@ -3460,7 +3474,7 @@
     // Börja om från början (Dette): alla uppgraderingar, mynt, diamanter och uppdrag försvinner.
     // Drop zones, kartan och hålen i spärrarna finns kvar (de nollställs med "Reset all progress").
     delete spar.raket; delete spar.flyktKlar;
-    spar.pengar = 0; spar.nivaer = {};
+    spar.pengar = 0; spar.nivaer = {}; spar.speltid = 0;   // speltimern börjar om också
     spar.diamanter = 0; spar.dNivaer = {}; spar.uppdrag = nyUppdragSpar();
     spara();
     tillampaUppgraderingar(); fyllUppdrag(false); visaTrad();
